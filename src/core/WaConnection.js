@@ -5,6 +5,7 @@ const pino = require('pino');
 const { NodeCache } = require('@cacheable/node-cache');
 const { useMongoAuthState } = require('../whatsapp/mongoAuthState');
 const { loadBaileys } = require('../whatsapp/baileysLoader');
+const { resolveWaVersion, invalidateWaVersion } = require('../whatsapp/waVersion');
 const { EventEmitter } = require('events');
 const { sendWebhook } = require('../services/webhookNotificationService');
 const groupGreetingService = require('../services/groupGreetingService');
@@ -623,14 +624,15 @@ class WaConnection extends EventEmitter {
         }
         const baileys = await loadBaileys();
         const makeWASocket = baileys.default || baileys.makeWASocket;
-        const { DisconnectReason, fetchLatestBaileysVersion, WAMessageStubType, makeCacheableSignalKeyStore } = baileys;
+        const { DisconnectReason, WAMessageStubType, makeCacheableSignalKeyStore } = baileys;
         // Stash for use in connection.update / messages.upsert handlers below.
         this._DisconnectReason = DisconnectReason;
         // CIPHERTEXT stub fires when Baileys gives up decrypting a message.
         // Numeric fallback (1) handles odd v6→v7 enum-export inconsistencies.
         const CIPHERTEXT_STUB = WAMessageStubType?.CIPHERTEXT ?? 1;
 
-        const { version } = await fetchLatestBaileysVersion();
+        // Shared, cached, isLatest-checked resolver (undefined => Baileys default).
+        const version = await resolveWaVersion(baileys);
 
         const logLevel = process.env.BAILEYS_DEBUG === 'true' ? 'debug' : 'silent';
         const logger = pino({ level: logLevel });
@@ -678,7 +680,7 @@ class WaConnection extends EventEmitter {
             : this._authState;
 
         this.sock = makeWASocket({
-            version,
+            ...(version ? { version } : {}),
             auth: cachedAuth,
             logger,
             browser: this._browserProfile,
@@ -921,6 +923,13 @@ class WaConnection extends EventEmitter {
                 }
 
                 const shouldReconnect = statusCode !== DR.loggedOut;
+
+                // 405/428 on connect usually means WhatsApp rejected our client
+                // version. Drop the cached version so the next attempt refetches.
+                if (statusCode === 405 || statusCode === 428) {
+                    log('WARN', `Bot ${this.botId} closed with ${statusCode} — invalidating cached WA version.`);
+                    invalidateWaVersion();
+                }
 
                 if (statusCode === DR.loggedOut) {
                     log('WARN', `Bot ${this.botId} logged out. Session invalidated. Needs re-pairing.`);
