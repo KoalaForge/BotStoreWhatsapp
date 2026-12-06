@@ -1,5 +1,6 @@
 const axios = require('axios');
 const moment = require('moment-timezone');
+const QRCode = require('qrcode');
 const BasePaymentGateway = require('./BasePaymentGateway');
 const { generateQRCodeWithTemplate, isQrisOverlayEnabled } = require('../utils/qrCodeGenerator');
 
@@ -109,7 +110,8 @@ class TokopayGateway extends BasePaymentGateway {
 
     const imageBuffer = await isQrisOverlayEnabled(ctx)
         ? await generateQRCodeWithTemplate(resp.data.qr_string, qrOptions, ctx)
-        : resp.data.qr_link
+        // Render locally: the hosted qr_link is behind a WAF that blocks bots.
+        : await QRCode.toBuffer(resp.data.qr_string, { width: 300, margin: 2, errorCorrectionLevel: 'M' });
 
     return { imageBuffer, expired, raw: resp };
   }

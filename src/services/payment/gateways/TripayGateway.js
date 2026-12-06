@@ -1,6 +1,7 @@
 const axios = require('axios');
 const crypto = require('crypto');
 const moment = require('moment-timezone');
+const QRCode = require('qrcode');
 const BasePaymentGateway = require('./BasePaymentGateway');
 const { generateQRCodeWithTemplate, isQrisOverlayEnabled } = require('../utils/qrCodeGenerator');
 
@@ -156,7 +157,7 @@ class TripayGateway extends BasePaymentGateway {
 
     const imageBuffer = await isQrisOverlayEnabled(ctx)
       ? await generateQRCodeWithTemplate(resp.data.qr_string, qrOptions, ctx)
-      : resp.data.qr_url;
+      : await QRCode.toBuffer(resp.data.qr_string, { width: 300, margin: 2, errorCorrectionLevel: 'M' });
 
     return { imageBuffer, expired, raw: resp };
   }

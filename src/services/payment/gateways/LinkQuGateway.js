@@ -1,6 +1,7 @@
 const axios = require('axios');
 const crypto = require('crypto');
 const moment = require('moment-timezone');
+const QRCode = require('qrcode');
 const BasePaymentGateway = require('./BasePaymentGateway');
 const { generateQRCodeWithTemplate, isQrisOverlayEnabled } = require('../utils/qrCodeGenerator');
 
@@ -159,7 +160,9 @@ class LinkQuGateway extends BasePaymentGateway {
 
     const imageBuffer = await isQrisOverlayEnabled(ctx)
       ? await generateQRCodeWithTemplate(resp.qris_text, qrOptions, ctx)
-      : resp.imageqris;
+      // utils.linkqu.id WAF 403s server-side fetches of imageqris, so always
+      // render locally from the QRIS string instead of passing the URL on.
+      : await QRCode.toBuffer(resp.qris_text, { width: 300, margin: 2, errorCorrectionLevel: 'M' });
 
     return { imageBuffer, expired, raw: resp };
   }
