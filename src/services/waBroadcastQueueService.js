@@ -27,6 +27,7 @@ const crypto = require('crypto');
 const clc    = require('cli-color');
 const moment = require('moment-timezone');
 const { randomInt, isHumanizeDisabled } = require('../utils/humanDelay');
+const { fetchRemoteImage, isHttpUrl } = require('../utils/fetchRemoteImage');
 
 const DELAY_MIN_MS        = 1500;           // Minimum gap between messages
 const DELAY_MAX_MS        = 4000;           // Maximum gap between messages
@@ -201,8 +202,11 @@ class WaBroadcastQueueService {
 
             const msg = messageBuilder(user);
             if (msg.image) {
+                const image = isHttpUrl(msg.image)
+                    ? await fetchRemoteImage(msg.image)
+                    : { url: msg.image };
                 await sock.sendMessage(jid, {
-                    image: { url: msg.image },
+                    image,
                     caption: msg.caption || ''
                 });
             } else {

@@ -2,6 +2,7 @@ const clc = require('cli-color');
 const { humanDelay, typingDelay, backoffDelay, isHumanizeDisabled } = require('../utils/humanDelay');
 const { canSendOutgoing, recordOutgoing } = require('../utils/outgoingRateLimiter');
 const { sendGuarded } = require('../utils/sendGuarded');
+const { fetchRemoteImage, isHttpUrl } = require('../utils/fetchRemoteImage');
 
 /**
  * WaCtx - WhatsApp Context Wrapper
@@ -399,8 +400,16 @@ class WaCtx {
         const { quoted: quotedOpt, ...contentOpts } = sendOpts;
         const sockOpts = quotedOpt ? { quoted: quotedOpt } : {};
 
+        // Download http(s) images ourselves with a browser UA: letting Baileys
+        // fetch the URL uses a bare client that gateway WAFs answer with 403.
+        const imageSource = Buffer.isBuffer(image)
+            ? image
+            : isHttpUrl(image)
+                ? await fetchRemoteImage(image)
+                : { url: image };
+
         const content = {
-            image: Buffer.isBuffer(image) ? image : { url: image },
+            image: imageSource,
             caption: finalCaption,
             ...contentOpts
         };

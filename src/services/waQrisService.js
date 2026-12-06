@@ -1,4 +1,5 @@
 const axios = require('axios');
+const { fetchRemoteImage } = require('../utils/fetchRemoteImage');
 const moment = require('moment-timezone');
 const paymentGatewayFactory = require('./payment/PaymentGatewayFactory');
 const gatewayResolverService = require('./payment/GatewayResolverService');
@@ -403,8 +404,7 @@ class WaQRISService {
             imageBuffer = qrisImage;
         } else if (typeof qrisImage === 'string' && /^https?:\/\//i.test(qrisImage)) {
             // Download URL to Buffer
-            const response = await axios.get(qrisImage, { responseType: 'arraybuffer', timeout: 15000 });
-            imageBuffer = Buffer.from(response.data);
+            imageBuffer = await fetchRemoteImage(qrisImage);
         } else if (typeof qrisImage === 'string') {
             // data URI or raw base64
             const base64Data = qrisImage.startsWith('data:')
