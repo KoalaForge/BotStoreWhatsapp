@@ -4,10 +4,7 @@ const settingsService = require('../services/settingsService');
 const { buildOrderMenuText } = require('../utils/orderMenuText');
 const messageFormatter = require('../utils/waMessageFormatter');
 const orderService = require('../services/orderService');
-const resellerState = require('../state/resellerState');
-const productVariantRepository = require('../repositories/ProductVariantRepository');
-const productRepository = require('../repositories/ProductRepository');
-const stockRepository = require('../repositories/StockRepository');
+const { resolveVariantContext } = require('./showPesanan');
 const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
 
@@ -39,39 +36,37 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
 
     if (!variantCode) return;
 
-    let variant = await productVariantRepository.findByCodeVariant(ctx, variantCode);
-    const resellerOrder = !variant ? await resellerState.getResellerOrder(userId) : null;
-    if (resellerOrder) {
-        variant = await productVariantRepository.findPlatformVariant(resellerOrder.platformVariantCode);
-    }
-    if (!variant) return;
+    // Keep the quantity the buyer already chose: it is the one on the order
+    // screen currently shown, not a fixed 1.
+    const currentMessage = screenState.getScreen(userId)?.orderMessage;
+    const shownQuantity = currentMessage ? orderService.parseOrderFromMessage(currentMessage).orderAmount : null;
+    const orderQuantity = Math.max(1, parseInt(shownQuantity, 10) || 1);
 
-    const ownerId = ctx.repositoryContext?.ownerId;
-    const isReseller = !!resellerOrder;
+    // Same resolver as the order screen, so tier, reseller override and flash
+    // sale pricing stay identical across every re-render.
+    const variantContext = await resolveVariantContext(ctx, variantCode, orderQuantity);
+    if (!variantContext || !variantContext.product) return;
 
-    const [effectivePrice, stockCount, product, voucherInfo, settings] = await Promise.all([
-        ctx.pricingService.calculatePrice(variant, ownerId),
-        isReseller ? stockRepository.countPlatformStock(variantCode) : stockRepository.countStock(ctx, variantCode),
-        productRepository.findByCode(ctx, variant.code),
+    const {
+        variant, product, effectivePrice, flashSale, stockCount, displayVariantName,
+        isReseller, markupPerUnit, applicableTier, nextTier
+    } = variantContext;
+
+    const [voucherInfo, settings] = await Promise.all([
         voucherState.getAppliedVoucher(userId),
         settingsService.getSettings(ctx)
     ]);
 
-    const price = isReseller
-        ? require('../services/resellerService').calculateMarkup(effectivePrice, resellerOrder.markup_type, resellerOrder.markup_value)
-        : effectivePrice;
-
-    const orderQuantity = 1; // Default; the actual quantity context would need to be tracked
-    const subtotal = orderQuantity * price;
-    const resellerContext = resellerOrder ? { markupPerUnit: resellerOrder.markupPerUnit, quantity: orderQuantity } : null;
+    const subtotal = orderQuantity * effectivePrice;
+    const resellerContext = isReseller ? { markupPerUnit, quantity: orderQuantity } : null;
     const voucherDetails = await orderService.getVoucherDetails(userId, subtotal, resellerContext);
     const saldoEnabled = settings?.saldoEnabled !== false;
-    const displayVariantName = resellerOrder?.displayName || variant.name;
+    const tierHint = (applicableTier || nextTier) ? { applicableTier, nextTier } : null;
 
     const data = messageFormatter.formatOrderConfirmation({
         productName: product?.name || '',
         variantName: displayVariantName,
-        price: price,
+        price: effectivePrice,
         stockAvailable: stockCount,
         orderQuantity: orderQuantity,
         totalPrice: voucherDetails.totalPrice,
@@ -79,7 +74,9 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
         voucherDiscount: voucherDetails.voucherDiscount,
         subtotal: subtotal,
         isDiscountCapped: voucherDetails.isCapped,
-        buyerNotes: buyerNotes
+        buyerNotes: buyerNotes,
+        tierHint,
+        flashSale
     });
 
     const { menuText, actionMap } = buildOrderMenuText({
