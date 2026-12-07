@@ -27,9 +27,9 @@ Fill with Y (shown and tappable), S (shown, not tappable), N (not shown).
 
 | Label | Android | iOS | WA Web | Desktop |
 |---|---|---|---|---|
-| A1 | | | | |
-| A2 | | | | |
-| A3 | | | | |
+| A1 | Y | | Y | |
+| A2 | Y | | Y | |
+| A3 | Y | | Y | |
 | B1 | | | | |
 | B2 | | | | |
 | C1 | | | | |
@@ -37,7 +37,7 @@ Fill with Y (shown and tappable), S (shown, not tappable), N (not shown).
 | C3 | | | | |
 | D1 | | | | |
 
-Bot number type (WA Business or regular): 
+Bot number type (WA Business or regular): both tested, Android sender to WA Business and regular bot number OK
 Tested on (client versions): 
 
 ## Decision
