@@ -12,6 +12,7 @@ const setupWhatsApp = require('./src/config/waSetup');
 const connectDatabase = require('./src/database/connect');
 const modeService = require('./src/services/modeService');
 const WaCtx = require('./src/whatsapp/WaCtx');
+const { isAllowedByLocalAllowlist, parseAllowlist } = require('./src/utils/localAllowlist');
 const { humanDelay } = require('./src/utils/humanDelay');
 const { groupMetadataCached } = require('./src/utils/groupMetadataCache');
 
@@ -64,6 +65,11 @@ async function main() {
             clc.blueBright(` Running in ${mode} mode`)
         );
 
+        const localAllow = parseAllowlist();
+        if (localAllow.size > 0) {
+            console.log(`[ LOCAL ] LOCAL_ALLOWLIST active: answering only ${[...localAllow].join(', ')}`);
+        }
+
         if (modeService.isSingleMode()) {
             await runSingleMode();
         } else {
@@ -100,6 +106,11 @@ async function runSingleMode() {
     // Message handler: wraps incoming messages in WaCtx and routes them
     const handleMessage = async (sock, msg, botId) => {
         const ctx = new WaCtx(sock, msg, botId);
+        // LOCAL_ALLOWLIST: when set, answer only those senders and ignore the rest.
+        if (!isAllowedByLocalAllowlist(ctx)) {
+            console.log(`[ LOCAL ] ignored (not in LOCAL_ALLOWLIST) from=${ctx.from} jid=${ctx.rawMessage?.key?.remoteJid || '-'}`);
+            return;
+        }
 
         // Early filter: in groups, drop only short noise (<4 chars) that
         // can't be dot-command nor numeric pick nor auto-suggest candidate.
@@ -394,6 +405,11 @@ async function runMultiMode() {
         }
 
         const ctx = new WaCtx(sock, msg, botId);
+        // LOCAL_ALLOWLIST: when set, answer only those senders and ignore the rest.
+        if (!isAllowedByLocalAllowlist(ctx)) {
+            console.log(`[ LOCAL ] ignored (not in LOCAL_ALLOWLIST) from=${ctx.from} jid=${ctx.rawMessage?.key?.remoteJid || '-'}`);
+            return;
+        }
 
         // Early filter: in groups, drop only short noise (<4 chars) that
         // can't be dot-command nor numeric pick nor auto-suggest candidate.
