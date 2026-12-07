@@ -25,6 +25,7 @@ class OrderTransactionItemService {
      * @param {number|null} [itemsData[].costPrice] - Reseller's buy price per unit (null for normal orders)
      * @param {Array} itemsData[].stockItems - Array of stock snapshots [{_id, codeVariant, dataStock, profit, createdAt, updatedAt}]
      * @param {Object} itemsData[].productInfo - Product snapshot {productCode, productName, variantName}
+     * @param {Object|null} [itemsData[].flashSale] - { flashSaleId, flashSaleItemId, discountType, discountValue } when priced via a flash campaign
      * @returns {Promise<Array>} - Created items
      *
      * @example
@@ -53,11 +54,17 @@ class OrderTransactionItemService {
                 unitPrice,
                 costPrice, // Reseller's buy price per unit (null for normal orders)
                 stockItems, // Array of stock objects
-                productInfo // { productCode, productName, variantName }
+                productInfo, // { productCode, productName, variantName }
+                flashSale = null // { flashSaleId, flashSaleItemId, discountType, discountValue } or null
             } = itemData;
 
-            // Validate required fields
-            if (!codeVariant || !quantity || !unitPrice || !stockItems || !productInfo) {
+            // Validate required fields. unitPrice is checked for being a usable
+            // number rather than truthiness: a 100%-off flash item legitimately costs 0.
+            if (!codeVariant || !quantity || !stockItems || !productInfo) {
+                throw new Error('Missing required fields in itemData: codeVariant, quantity, unitPrice, stockItems, productInfo');
+            }
+
+            if (unitPrice == null || !Number.isFinite(unitPrice) || unitPrice < 0) {
                 throw new Error('Missing required fields in itemData: codeVariant, quantity, unitPrice, stockItems, productInfo');
             }
 
@@ -80,7 +87,12 @@ class OrderTransactionItemService {
                 data: stockItems, // Array of complete stock snapshots
                 product_code: productInfo.productCode,
                 product_name: productInfo.productName,
-                variant_name: productInfo.variantName
+                variant_name: productInfo.variantName,
+                flash_sale_id: flashSale?.flashSaleId ?? null,
+                flash_sale_item_id: flashSale?.flashSaleItemId ?? null,
+                flash_unit_price: flashSale ? unitPrice : null,
+                flash_discount_type: flashSale?.discountType ?? null,
+                flash_discount_value: flashSale?.discountValue ?? null
                 // botId and ownerId will be auto-injected by BaseRepository
             });
 
