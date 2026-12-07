@@ -42,8 +42,11 @@ class WaCtx {
         // Match data (populated by router for regex patterns)
         this.match = null;
 
-        // Callback data (from button responses)
-        this.callbackData = null;
+        // Callback data (from button/list taps). Parsed once from the raw message.
+        this._tap = WaCtx._parseTap(messageContent);
+        this._tapRewritten = false;
+        this._textOverride = null;
+        this.callbackData = this._tap ? this._tap.id : null;
 
         // Chat/jid override — set by cloneToDM() so group-originated flows can
         // target the user's DM JID while preserving the original message.
@@ -172,8 +175,52 @@ class WaCtx {
         return this._messageType;
     }
 
-    /** Extracted text content from any message type. Text-only bot — no button responses. */
+    /**
+     * Extract a tap (button / list row / nativeFlow reply) from a raw message
+     * content object. Returns { id, text } or null for non-tap messages.
+     * Never throws — a malformed paramsJson yields { id: null, text: '' }.
+     * @private
+     */
+    static _parseTap(content) {
+        const btn = content.buttonsResponseMessage;
+        if (btn) {
+            return { id: btn.selectedButtonId || null, text: btn.selectedDisplayText || '' };
+        }
+
+        const list = content.listResponseMessage;
+        if (list) {
+            return {
+                id: list.singleSelectReply?.selectedRowId || null,
+                text: list.title || list.description || ''
+            };
+        }
+
+        const tpl = content.templateButtonReplyMessage;
+        if (tpl) {
+            return { id: tpl.selectedId || null, text: tpl.selectedDisplayText || '' };
+        }
+
+        const flow = content.interactiveResponseMessage;
+        if (flow) {
+            let params = {};
+            try {
+                params = JSON.parse(flow.nativeFlowResponseMessage?.paramsJson || '{}') || {};
+            } catch {
+                params = {};
+            }
+            return {
+                id: params.id || params.selected_id || params.selectedId || null,
+                text: params.display_text || params.title || flow.body?.text || ''
+            };
+        }
+
+        return null;
+    }
+
+    /** Extracted text content from any message type, including tap replies. */
     get message() {
+        if (this._textOverride != null) return this._textOverride;
+        if (this._tap) return this._tap.text;
         const content = this._rawMessage.message || {};
 
         if (content.conversation) return content.conversation;
@@ -184,9 +231,23 @@ class WaCtx {
         return '';
     }
 
-    /** Always false — bot no longer sends interactive buttons. */
+    /**
+     * True while this message is an un-translated button/list tap. Becomes
+     * false after rewriteAsText(), so downstream text routing treats the tap
+     * exactly like the equivalent typed input.
+     */
     get isCallback() {
-        return false;
+        return this._tap != null && !this._tapRewritten;
+    }
+
+    /**
+     * Treat this tap as if the user had typed `text` (e.g. "2", "menu").
+     * callbackData is kept for logging. Used by the tap translator so taps and
+     * typed input share one handler path.
+     */
+    rewriteAsText(text) {
+        this._textOverride = text;
+        this._tapRewritten = true;
     }
 
     /** Whether this message contains an image */
@@ -315,54 +376,104 @@ class WaCtx {
     }
 
     /**
-     * Reply with action buttons (nativeFlow quick_reply).
-     *
-     * Uses InteractiveMessage + NativeFlowMessage so buttons render on
-     * web/desktop/iOS/Android. Falls back to numbered text if relay fails
-     * or the WhatsApp client does not support nativeFlow.
-     *
-     * Unlike legacy buttonsMessage (hard cap of 3), nativeFlow quick_reply
-     * supports more — we still recommend ≤6 for chip-row readability.
-     *
-     * @param {string} text - Message body
-     * @param {Array<{id: string, text: string}>} buttons - Button definitions
-     * @param {Object} [options] - footer, title
-     * @returns {Promise<Object>}
+     * True when this reply may use native buttons/lists: DM only, bot switch
+     * ON, user mode 'tombol'. Never throws — text is always the safe answer.
+     * @private
      */
-    async replyWithButtons(text, _buttons, options = {}) {
-        return this.reply(text, options);
+    async _canUseInteractive() {
+        if (this.isGroup) return false;
+        try {
+            return await require('../utils/buttonMode').shouldUseButtons(this);
+        } catch {
+            return false;
+        }
     }
 
     /**
-     * Reply with a list picker (nativeFlow single_select).
+     * Relay a prebuilt interactive message through the guarded send path.
+     * @private
+     */
+    async _sendInteractive(built, charCount, options = {}) {
+        await this._humanize(charCount, options);
+        return sendGuarded(this.sock, this.chat, null, {}, {
+            maxRetries: 1,
+            debugKey: this._rawMessage?.key || null,
+            relay: built
+        });
+    }
+
+    /** Strip interactive-only options before handing the rest to reply(). @private */
+    _textOptions(options = {}) {
+        const { fallbackText, footer, title, actionButtons, ...rest } = options;
+        return rest;
+    }
+
+    /**
+     * Reply with 1-3 quick-reply buttons.
      *
-     * Renders as a tap-to-open modal with sections of rows on web/desktop/iOS/Android.
-     * Falls back to numbered text on relay failure or unsupported clients.
+     * In button mode: native quick_reply buttons (see utils/interactiveMessage).
+     * Otherwise, or if the send fails: `options.fallbackText` (the existing
+     * numbered/typed-command text) or a plain bullet rendering.
      *
-     * Limits per WhatsApp spec: max 10 sections, max 10 rows per section, row
-     * title max 24 chars, description max 72 chars (auto-truncated).
+     * @param {string} text - Message body (intro + short command hint)
+     * @param {Array<{id: string, text: string}>} buttons
+     * @param {Object} [options] - { footer, title, fallbackText }
+     */
+    async replyWithButtons(text, buttons, options = {}) {
+        const im = require('../utils/interactiveMessage');
+        const fallback = () => this.reply(
+            options.fallbackText ?? im.renderButtonsAsText(text, buttons),
+            this._textOptions(options)
+        );
+
+        if (!(await this._canUseInteractive())) return fallback();
+
+        try {
+            const built = im.buildQuickReply({
+                body: text, footer: options.footer, title: options.title, buttons
+            });
+            return await this._sendInteractive(built, text.length, options);
+        } catch (err) {
+            console.log(clc.yellow.bold('[ BUTTON ]') + ` quick_reply failed, text fallback: ${err.message}`);
+            return fallback();
+        }
+    }
+
+    /**
+     * Reply with a single-select list picker.
+     *
+     * Limits: titles/descriptions are clipped to 72 chars. In button mode the
+     * body holds only the intro (no repeated numbered list); the numbered text
+     * stays available through `options.fallbackText` for text mode and for a
+     * failed send.
      *
      * @param {string} text - Message body
      * @param {string} buttonText - Label of the list trigger button
      * @param {Array<{title: string, rows: Array<{rowId: string, title: string, description?: string}>}>} sections
-     * @param {Object} [options]
-     * @param {string} [options.footer] - Footer text
-     * @param {string} [options.title] - Header title
-     * @param {Array<{id: string, text: string}>} [options.actionButtons] - Optional quick_reply buttons rendered alongside the list (hybrid layout, e.g. pagination/back)
-     * @returns {Promise<Object>}
+     * @param {Object} [options] - { footer, title, fallbackText }
      */
-    async replyWithList(text, _buttonText, _sections, options = {}) {
-        return this.reply(text, options);
+    async replyWithList(text, buttonText, sections, options = {}) {
+        const im = require('../utils/interactiveMessage');
+        const fallback = () => this.reply(
+            options.fallbackText ?? im.renderListAsText(text, sections),
+            this._textOptions(options)
+        );
+
+        if (!(await this._canUseInteractive())) return fallback();
+
+        try {
+            const format = require('../utils/buttonMode').getFormat('list');
+            const built = im.buildList(format, {
+                body: text, footer: options.footer, title: options.title, buttonText, sections
+            });
+            return await this._sendInteractive(built, text.length, options);
+        } catch (err) {
+            console.log(clc.yellow.bold('[ BUTTON ]') + ` list failed, text fallback: ${err.message}`);
+            return fallback();
+        }
     }
 
-    /**
-     * Reply with a multi-section list message.
-     * @param {string} text - Message body
-     * @param {string} buttonText - Text on the list button
-     * @param {Array<{title: string, rows: Array<{rowId: string, title: string, description?: string}>}>} sections
-     * @param {Object} [options] - footer, title
-     * @returns {Promise<Object>}
-     */
+    /** Alias kept for existing callers. */
     async replyWithSectionList(text, buttonText, sections, options = {}) {
         return this.replyWithList(text, buttonText, sections, options);
     }

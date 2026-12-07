@@ -138,6 +138,13 @@ class MessageRouter {
         await runMiddleware();
         if (!middlewareContinued) return true; // Middleware handled it
 
+        // Taps that no middleware translated into text are matched against
+        // registered action ids. An unknown tap is unhandled (never falls
+        // through to the text fallback, which would re-send the menu).
+        if (ctx.isCallback) {
+            return this._routeAction(ctx, ctx.callbackData || '');
+        }
+
         const text = ctx.message?.trim() || '';
 
         // 1. Handle dot-prefix commands
