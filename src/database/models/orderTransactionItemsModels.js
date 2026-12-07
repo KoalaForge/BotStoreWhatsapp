@@ -54,6 +54,15 @@ const orderTransactionItemSchema = new Schema({
         // Should equal quantity × unit_price
     },
 
+    // === FLASH SALE SNAPSHOT ===
+    // Names match koalabotbe's order items. All null when the item was not
+    // priced via a flash campaign.
+    flash_sale_id: { type: String, default: null },
+    flash_sale_item_id: { type: String, default: null },
+    flash_unit_price: { type: Number, default: null },
+    flash_discount_type: { type: String, default: null },
+    flash_discount_value: { type: Number, default: null },
+
     // === STOCK DATA SNAPSHOTS ===
     // Array of complete stock records (NOT just credentials)
     // Each element is a full copy of a StockDataVariant record

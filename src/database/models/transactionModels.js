@@ -171,6 +171,10 @@ const transactionSchema = new Schema({
         default: null,
         maxlength: 300
     },
+    // Flash sale idempotency flags. Each is set (CAS) BEFORE the counter $inc,
+    // so a crash leaks a slot rather than double-releasing/double-counting.
+    flash_quota_released: { type: Boolean, default: false },
+    flash_sold_recorded: { type: Boolean, default: false },
     // Dual isolation for MULTI mode (both bot and owner)
     botId: {
         type: String,
