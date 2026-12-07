@@ -73,4 +73,18 @@ function buildOrderMenuText({ saldoEnabled = true, voucherCode = null, buyerNote
     return { menuText, actionMap };
 }
 
-module.exports = { buildOrderMenuText, buildOrderMenuItems };
+/**
+ * Buttons for the order confirmation screen (id + label), ending with Kembali.
+ * Same actions as the numbered menu, so taps and typed numbers stay equivalent.
+ */
+function buildOrderConfirmationButtons(opts = {}) {
+    const { orderActionToCallback } = require('./callbackIds');
+    const buttons = buildOrderMenuItems(opts).map(item => ({
+        id: orderActionToCallback(item.action),
+        text: item.label
+    }));
+    buttons.push({ id: 'nav:back', text: 'Kembali' });
+    return buttons;
+}
+
+module.exports = { buildOrderMenuText, buildOrderMenuItems, buildOrderConfirmationButtons };

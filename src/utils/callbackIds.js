@@ -1,0 +1,97 @@
+'use strict';
+
+/**
+ * Tap ids and the tap → typed-input translator.
+ *
+ * Every interactive choice carries an id. A tap is translated into the exact
+ * text a user would have typed (a number, `menu`, `0`, `batal`...), so taps
+ * and the old number/command flow share ONE handler path. Ids that only make
+ * sense on one screen are rejected as stale when the user has moved on.
+ */
+
+const ORDER_CALLBACKS = {
+    'pay-with-qris': 'order:qris',
+    'pay-with-balance': 'order:saldo',
+    'change-quantity': 'order:qty',
+    'apply-voucher': 'order:voucher',
+    'remove-voucher': 'order:voucher',
+    'add-buyer-notes': 'order:notes',
+    'edit-buyer-notes': 'order:notes',
+    back: 'nav:back'
+};
+
+/** Map an order menu action id (from buildOrderMenuItems) to a tap id. */
+function orderActionToCallback(action) {
+    return ORDER_CALLBACKS[action] || null;
+}
+
+// Fixed numbers used by the ORDER_CONFIRM screen's number handler.
+const ORDER_NUMBERS = { qris: '1', saldo: '2', qty: '3', voucher: '4', notes: '5' };
+
+const GLOBAL_TEXT = {
+    'menu:main': 'menu',
+    'menu:saldo': 'saldo',
+    'menu:riwayat': 'riwayat',
+    'menu:flash': 'flash sale',
+    'menu:cara': 'cara order',
+    'menu:list': 'list produk',
+    'nav:back': '0',
+    'nav:cancel': 'batal'
+};
+
+/** Id for a numbered pick on a given screen. */
+function numberedPickId(screen, num) {
+    return `n:${screen}:${num}`;
+}
+
+/**
+ * Translate a tap id into typed input.
+ *
+ * @param {string|null} id - callbackData of the tap
+ * @param {string|null} screen - user's current screen (null = product list)
+ * @returns {{ text: string } | { stale: true } | null}
+ *   null = unknown id (caller should treat as unhandled)
+ */
+function resolveTap(id, screen) {
+    if (!id || typeof id !== 'string') return null;
+    const current = screen || 'PRODUCT_LIST';
+
+    if (Object.prototype.hasOwnProperty.call(GLOBAL_TEXT, id)) {
+        return { text: GLOBAL_TEXT[id] };
+    }
+
+    let m;
+    if ((m = id.match(/^n:([A-Z_]+):(\d+)$/))) {
+        return m[1] === current ? { text: m[2] } : { stale: true };
+    }
+
+    if ((m = id.match(/^order:(\w+)$/)) && ORDER_NUMBERS[m[1]]) {
+        return current === 'ORDER_CONFIRM' ? { text: ORDER_NUMBERS[m[1]] } : { stale: true };
+    }
+
+    if (id === 'pay:confirm' || id === 'pay:cancel') {
+        if (current !== 'PAY_BALANCE_CONFIRM') return { stale: true };
+        return { text: id === 'pay:confirm' ? '1' : '2' };
+    }
+
+    if ((m = id.match(/^topup:(\d+)$/))) {
+        return { text: `topup ${m[1]}` };
+    }
+    if (id === 'topup:custom') {
+        return current === 'SALDO_TOPUP' ? { text: '5' } : { stale: true };
+    }
+
+    if (id === 'page:next' || id === 'page:prev') {
+        if (current !== 'FLASH_SALE_LIST') return { stale: true };
+        return { text: id === 'page:next' ? 'n' : 'p' };
+    }
+
+    if ((m = id.match(/^rate:([1-5])$/)) || id === 'rate:skip') {
+        if (current !== 'RATING_INPUT') return { stale: true };
+        return { text: m ? m[1] : 'lewati' };
+    }
+
+    return null;
+}
+
+module.exports = { orderActionToCallback, numberedPickId, resolveTap };
