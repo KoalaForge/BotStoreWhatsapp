@@ -14,7 +14,7 @@ const { resolveTap } = require('../utils/callbackIds');
 const { registerButtonActions } = require('../command/publicCommand/buttonCommands');
 
 // Top-up preset nominals mapped to number keys 1-4 (same list as the top-up buttons)
-const { TOPUP_PRESETS } = require('../utils/choiceScreens');
+const { TOPUP_PRESETS, buildQuantityMenu } = require('../utils/choiceScreens');
 
 /**
  * Registers all hears and action handlers on the WhatsApp message router.
@@ -497,7 +497,19 @@ async function handleOrderConfirm(ctx, userId, num, state) {
                 variantCode,
                 productCode: state.productCode
             });
-            await ctx.reply('*Masukkan Jumlah Pesanan*\n\nKetik angka jumlah yang diinginkan.\n_Contoh: 3_\n\nKetik `0` untuk kembali.');
+            {
+                const qtyText = '*Masukkan Jumlah Pesanan*\n\nKetik angka jumlah yang diinginkan.\n_Contoh: 3_\n\nKetik `0` untuk kembali.';
+                if (await ctx.canUseInteractive?.()) {
+                    await ctx.replyWithList(
+                        '*Masukkan Jumlah Pesanan*\n\n_Pilih jumlah, atau ketik angkanya sendiri (mis. 3)._',
+                        'Pilih Jumlah',
+                        buildQuantityMenu().sections,
+                        { onFallback: () => ctx.reply(qtyText) }
+                    );
+                } else {
+                    await ctx.reply(qtyText);
+                }
+            }
             return true;
 
         case 4: {

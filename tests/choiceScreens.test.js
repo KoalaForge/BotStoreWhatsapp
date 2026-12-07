@@ -157,3 +157,11 @@ describe('rating menu', () => {
         expect(resolveTap('rate:skip', 'RATING_INPUT')).toEqual({ text: 'lewati' });
     });
 });
+
+describe('quantity menu', () => {
+    test('presets resolve on QUANTITY_INPUT and offer a way back', () => {
+        const rows = allRows(cs.buildQuantityMenu().sections);
+        expect(rows.map(r => r.rowId)).toEqual(['qty:1', 'qty:2', 'qty:3', 'qty:5', 'qty:10', 'nav:back']);
+        expect(resolveTap('qty:10', 'QUANTITY_INPUT')).toEqual({ text: '10' });
+    });
+});

@@ -129,6 +129,14 @@ function buildHelpShortcuts() {
     ];
 }
 
+const QUANTITY_PRESETS = [1, 2, 3, 5, 10];
+
+function buildQuantityMenu() {
+    const rows = QUANTITY_PRESETS.map(n => ({ rowId: `qty:${n}`, title: `${n} pcs`, description: '' }));
+    rows.push({ rowId: 'nav:back', title: '⬅️ Kembali', description: '' });
+    return { sections: [{ title: 'Jumlah Pesanan', rows }] };
+}
+
 function buildTopupMenu() {
     const rows = TOPUP_PRESETS.map(n => ({
         rowId: `topup:${n}`,
@@ -163,6 +171,7 @@ module.exports = {
     buildVariantMenu,
     buildOrderMenu,
     buildPayConfirmButtons,
+    buildQuantityMenu,
     buildHelpShortcuts,
     buildRatingMenu,
     buildHistoryTypeButtons,

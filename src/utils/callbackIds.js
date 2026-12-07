@@ -103,6 +103,11 @@ function resolveTap(id, screen, state = null) {
         return { text: id === 'page:next' ? 'n' : 'p' };
     }
 
+    if ((m = id.match(/^qty:(\d+)$/))) {
+        if (current !== 'QUANTITY_INPUT') return { stale: true };
+        return { text: m[1] };
+    }
+
     if ((m = id.match(/^rate:([1-5])$/)) || id === 'rate:skip') {
         if (current !== 'RATING_INPUT') return { stale: true };
         return { text: m ? m[1] : 'lewati' };

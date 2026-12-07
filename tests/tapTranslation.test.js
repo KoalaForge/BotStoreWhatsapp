@@ -65,6 +65,12 @@ describe('resolveTap — tap id + current screen → equivalent typed input', ()
         expect(resolveTap('hist:deposit-all', null)).toEqual({ text: 'riwayat deposit semua' });
     });
 
+    test('quantity presets only on the quantity screen', () => {
+        expect(resolveTap('qty:5', 'QUANTITY_INPUT')).toEqual({ text: '5' });
+        expect(resolveTap('qty:5', 'ORDER_CONFIRM')).toEqual({ stale: true });
+        expect(resolveTap('qty:abc', 'QUANTITY_INPUT')).toBeNull();
+    });
+
     test('unknown or empty ids are not translated', () => {
         expect(resolveTap('whatever:1', null)).toBeNull();
         expect(resolveTap('', null)).toBeNull();
