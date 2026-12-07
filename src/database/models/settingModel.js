@@ -47,6 +47,16 @@ const settingSchema = new Schema({
         type: Boolean,
         required: false
     },
+    // Buyer problem reports ("lapor masalah"). Opt-in per bot.
+    laporanEnabled: {
+        type: Boolean,
+        required: false,
+        default: false
+    },
+    reportSlaHours: {
+        type: Number,
+        required: false
+    },
     productsPerPage: {
         type: Number,
         required: false,

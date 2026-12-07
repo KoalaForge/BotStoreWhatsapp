@@ -43,6 +43,17 @@ class SettingsService {
     }
 
     /**
+     * Report SLA hours for new buyer reports; 24 when unset.
+     * @param {Object|null} ctx
+     * @returns {Promise<number>}
+     */
+    async getReportSlaHours(ctx = null) {
+        const settings = await this.getSettings(ctx);
+        const hours = settings?.reportSlaHours;
+        return Number.isFinite(hours) && hours > 0 ? Math.floor(hours) : 24;
+    }
+
+    /**
      * Get settings by botId directly (for background jobs without ctx)
      * @param {string} botId - MongoDB _id of the bot
      * @returns {Promise<Object|null>} Settings document or null

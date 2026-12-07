@@ -41,4 +41,19 @@ async function isFlashSaleEnabled(ctx) {
     }
 }
 
-module.exports = { isFeatureEnabled, isFlashSaleEnabled };
+/**
+ * Strict opt-in check for laporanEnabled (buyer problem reports): missing or
+ * unreadable settings mean disabled.
+ * @param {Object|null} ctx
+ * @returns {Promise<boolean>}
+ */
+async function isLaporanEnabled(ctx) {
+    try {
+        const settings = await settingsService.getSettings(ctx);
+        return settings?.laporanEnabled === true;
+    } catch {
+        return false;
+    }
+}
+
+module.exports = { isFeatureEnabled, isFlashSaleEnabled, isLaporanEnabled };
