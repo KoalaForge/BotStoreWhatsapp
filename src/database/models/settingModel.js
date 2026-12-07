@@ -113,12 +113,12 @@ const settingSchema = new Schema({
         required: false,
         default: false
     },
-    // Emergency switch for native buttons/lists in DM. Default OFF: nothing
-    // changes for users until the owner turns it on after the device test.
+    // Native buttons/lists in DM. Default ON; the owner can switch them off
+    // for the whole bot (`.togglebuttons off`), users per chat (`.mode teks`).
     useButtons: {
         type: Boolean,
         required: false,
-        default: false
+        default: true
     },
 }, {
     timestamps: true

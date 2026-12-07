@@ -184,19 +184,19 @@ openssl rand -base64 32      # for REDIS_PASSWORD
 
 ## Buttons (DM)
 
-Menus can be shown as native WhatsApp lists and buttons instead of numbered text. It is **off by default** and nothing changes for users until it is turned on. Typed commands and numbers always keep working: a tap is translated into the same input and runs the same handler.
+Menus can be shown as native WhatsApp lists and buttons instead of numbered text. It is **on by default**; the owner can switch it off for the whole bot and each user can opt out. Typed commands and numbers always keep working: a tap is translated into the same input and runs the same handler.
 
 | Control | Who | What |
 |---|---|---|
-| `.togglebuttons on\|off` | admin | Per-bot emergency switch (`useButtons`). OFF = everyone gets text. |
-| `.mode tombol\|teks` | each user | Per-user choice. Users who never chose follow `BUTTON_DEFAULT_MODE` (default `teks`). |
+| `.togglebuttons on\|off` | admin | Per-bot switch (`useButtons`, default ON). OFF = everyone gets text. |
+| `.mode tombol\|teks` | each user | Per-user choice. Users who never chose follow `BUTTON_DEFAULT_MODE` (default `tombol`). |
 | `.btntest` | admin | Sends every interactive variant (labelled A1, B1, C1...) so each client can be checked, and echoes what each tap delivers. |
 
 Buttons are used only in DMs; groups always get text. If sending a button message throws, the bot sends the text version instead. A message that is sent fine but not rendered by the client cannot be detected by the bot, which is why the mode is per user and why a device test comes first.
 
 | Env | Default | Notes |
 |---|---|---|
-| `BUTTON_DEFAULT_MODE` | `teks` | Mode for users who never ran `.mode`. Set to `tombol` only after the device test passes. |
+| `BUTTON_DEFAULT_MODE` | `teks` | Mode for users who never ran `.mode`. Set to `teks` to make text the default. |
 | `BUTTON_FORMAT_LIST` | `classicList` | `classicList` or `nativeList`. |
 | `BUTTON_FORMAT_BUTTONS` | `quickReply` | Quick-reply buttons (max 3). |
 

@@ -47,7 +47,7 @@ async function toggleButtonsCommand(ctx) {
         const settings = await settingsService.getSettings(ctx).catch(() => null);
         return ctx.reply(
             '*Tombol native*\n\n' +
-            `Status bot ini: *${settings?.useButtons === true ? 'ON' : 'OFF'}*\n\n` +
+            `Status bot ini: *${settings?.useButtons === false ? 'OFF' : 'ON'}*\n\n` +
             '`.togglebuttons on` / `.togglebuttons off`'
         );
     }

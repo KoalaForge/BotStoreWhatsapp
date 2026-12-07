@@ -5,9 +5,9 @@
  *
  * Buttons are used only when ALL hold:
  *   1. the chat is a DM (groups always get text),
- *   2. the bot's `useButtons` setting is ON (emergency switch, default OFF),
+ *   2. the bot's `useButtons` setting is not switched OFF (default ON),
  *   3. the user's mode is 'tombol' — or never chosen and the platform default
- *      (env BUTTON_DEFAULT_MODE, default 'teks') is 'tombol'.
+ *      (env BUTTON_DEFAULT_MODE, default 'tombol') is 'tombol'.
  *
  * The message format per choice type comes from env so it can be swapped after
  * the device test without a code change:
@@ -23,13 +23,13 @@ async function shouldUseButtons(ctx) {
 
     try {
         const settings = await settingsService.getSettings(ctx);
-        if (settings?.useButtons !== true) return false;
+        if (settings?.useButtons === false) return false; // only an explicit OFF disables
     } catch {
         return false; // fail closed: text is always safe
     }
 
     const userMode = await uiModeState.getMode(ctx);
-    const mode = userMode || (process.env.BUTTON_DEFAULT_MODE === 'tombol' ? 'tombol' : 'teks');
+    const mode = userMode || (process.env.BUTTON_DEFAULT_MODE === 'teks' ? 'teks' : 'tombol');
     return mode === 'tombol';
 }
 
