@@ -71,6 +71,7 @@ async function buildFlashSalePagePayload(ctx, { page = 1 } = {}) {
     const pageRows = rows.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
     const lines = ['🔥 *FLASH SALE*', ''];
+    const items = [];
     let lastCampaignId = null;
 
     pageRows.forEach((row, i) => {
@@ -86,6 +87,11 @@ async function buildFlashSalePagePayload(ctx, { page = 1 } = {}) {
         }
 
         lines.push(`*${globalIndex}. ${product?.name || variant.code} — ${displayName || variant.name}*`);
+        items.push({
+            num: globalIndex,
+            title: `${product?.name || variant.code} — ${displayName || variant.name}`,
+            description: `${formatMoney(flashData.originalPrice)} → ${formatMoney(flashData.unitPrice)} (-${Math.round(flashData.savingsPercentage)}%) | Stok: ${stock}`
+        });
         lines.push(`~${formatMoney(flashData.originalPrice)}~ → *${formatMoney(flashData.unitPrice)}* (-${Math.round(flashData.savingsPercentage)}%)`);
         lines.push(`Sisa promo: ${flashData.remaining} | Stok: ${stock}`);
         const ends = humanizeCountdownID(flashData.endsAt);
@@ -109,6 +115,7 @@ async function buildFlashSalePagePayload(ctx, { page = 1 } = {}) {
             variantCode: row.variant.codeVariant,
             productCode: row.product?.code || row.variant.code
         })),
+        items,
         page: currentPage,
         totalPages
     };

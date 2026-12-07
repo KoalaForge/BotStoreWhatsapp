@@ -4,6 +4,7 @@ const { isFlashSaleEnabled } = require('../utils/featureFlags');
 const { buildFlashSalePagePayload } = require('../utils/flashSalePageRenderer');
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 const showPesanan = require('./showPesanan');
+const { buildFlashMenu } = require('../utils/choiceScreens');
 
 const SCREEN = 'FLASH_SALE_LIST';
 
@@ -33,6 +34,16 @@ async function handleFlashSaleList(ctx, page = 1) {
             flashPage: payload.page,
             flashTotalPages: payload.totalPages
         });
+
+        if (await ctx.canUseInteractive?.()) {
+            await ctx.replyWithList(
+                '🔥 *FLASH SALE*\n\n_Pilih promo lewat tombol, atau ketik nomornya. Navigasi: n / p / r / 0._',
+                'Pilih Promo',
+                buildFlashMenu({ items: payload.items, page: payload.page, totalPages: payload.totalPages }).sections,
+                { onFallback: () => ctx.reply(payload.text) }
+            );
+            return;
+        }
 
         await ctx.reply(payload.text);
     } catch (err) {
