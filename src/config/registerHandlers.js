@@ -11,6 +11,7 @@ const menuCooldownState = require('../state/menuCooldownState');
 const transactionService = require('../services/transactionService');
 const { isFeatureEnabled } = require('../utils/featureFlags');
 const { resolveTap } = require('../utils/callbackIds');
+const { registerButtonActions } = require('../command/publicCommand/buttonCommands');
 
 // Top-up preset nominals mapped to number keys 1-4
 const TOPUP_PRESETS = [10000, 25000, 50000, 100000];
@@ -51,6 +52,7 @@ function registerHandlers(router) {
 
     // Product row: open the product by code (position-independent).
     router.action(/^prod:(.+)$/, actions.handleProductList);
+    registerButtonActions(router);
 
     // ============================================
     // STATE-BASED INPUT INTERCEPTORS

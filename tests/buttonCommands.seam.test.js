@@ -12,12 +12,13 @@ const { requireAdmin } = require('../src/middleware/waAuth');
 const uiModeState = require('../src/state/uiModeState');
 const settingsService = require('../src/services/settingsService');
 const MessageRouter = require('../src/config/messageRouter');
-const { registerButtonCommands } = require('../src/command/publicCommand/buttonCommands');
+const { registerButtonCommands, registerButtonActions } = require('../src/command/publicCommand/buttonCommands');
 const { makeRaw, receive } = require('./helpers/harness');
 
 function newRouter() {
     const router = new MessageRouter();
     registerButtonCommands(router);
+    registerButtonActions(router);
     return router;
 }
 const text = (sock, i = 0) => sock.sent[i].content.text;

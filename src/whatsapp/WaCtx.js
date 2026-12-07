@@ -389,6 +389,11 @@ class WaCtx {
         }
     }
 
+    /** Public: may this reply use native buttons/lists? (DM + bot switch + user mode) */
+    async canUseInteractive() {
+        return this._canUseInteractive();
+    }
+
     /**
      * Relay a prebuilt interactive message through the guarded send path.
      * @private
@@ -412,7 +417,7 @@ class WaCtx {
 
     /** Strip interactive-only options before handing the rest to reply(). @private */
     _textOptions(options = {}) {
-        const { fallbackText, footer, title, actionButtons, ...rest } = options;
+        const { fallbackText, onFallback, footer, title, actionButtons, ...rest } = options;
         return rest;
     }
 
@@ -425,14 +430,17 @@ class WaCtx {
      *
      * @param {string} text - Message body (intro + short command hint)
      * @param {Array<{id: string, text: string}>} buttons
-     * @param {Object} [options] - { footer, title, fallbackText }
+     * @param {Object} [options] - { footer, title, fallbackText, onFallback }
+     *   onFallback: async () => send; replaces the default text fallback
      */
     async replyWithButtons(text, buttons, options = {}) {
         const im = require('../utils/interactiveMessage');
-        const fallback = () => this.reply(
-            options.fallbackText ?? im.renderButtonsAsText(text, buttons),
-            this._textOptions(options)
-        );
+        const fallback = () => (options.onFallback
+            ? options.onFallback()
+            : this.reply(
+                options.fallbackText ?? im.renderButtonsAsText(text, buttons),
+                this._textOptions(options)
+            ));
 
         if (!(await this._canUseInteractive())) return fallback();
 
@@ -462,10 +470,12 @@ class WaCtx {
      */
     async replyWithList(text, buttonText, sections, options = {}) {
         const im = require('../utils/interactiveMessage');
-        const fallback = () => this.reply(
-            options.fallbackText ?? im.renderListAsText(text, sections),
-            this._textOptions(options)
-        );
+        const fallback = () => (options.onFallback
+            ? options.onFallback()
+            : this.reply(
+                options.fallbackText ?? im.renderListAsText(text, sections),
+                this._textOptions(options)
+            ));
 
         if (!(await this._canUseInteractive())) return fallback();
 

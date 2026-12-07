@@ -144,6 +144,10 @@ function registerButtonCommands(router) {
     router.command('mode', modeCommand);
     router.command('togglebuttons', toggleButtonsCommand);
     router.command('btntest', btnTestCommand);
+}
+
+/** Tap replies for .btntest — registered with the other action handlers. */
+function registerButtonActions(router) {
     router.action(/^btntest:/, btnTestTap);
 }
 
@@ -152,5 +156,6 @@ module.exports = {
     toggleButtonsCommand,
     btnTestCommand,
     buildTestVariants,
-    registerButtonCommands
+    registerButtonCommands,
+    registerButtonActions
 };

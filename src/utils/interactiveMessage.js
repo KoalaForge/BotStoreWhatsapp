@@ -22,6 +22,7 @@ const crypto = require('crypto');
 
 const MAX_QUICK_REPLY = 3;
 const MAX_ROW_TEXT = 72;
+const MAX_BODY = 1024;
 
 function newMessageId() {
     return '3EB0' + crypto.randomBytes(9).toString('hex').toUpperCase();
@@ -72,7 +73,7 @@ function buildClassicList({ body, footer, title, buttonText, sections, biz = tru
         message: {
             listMessage: {
                 title: title || undefined,
-                description: body,
+                description: clip(body, MAX_BODY),
                 footerText: footer || undefined,
                 buttonText: clip(buttonText || 'Pilih', 24),
                 listType: 1, // SINGLE_SELECT
@@ -101,7 +102,7 @@ function wrapNativeFlow({ body, footer, title, buttons, viewOnce = true, biz = t
         messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
         interactiveMessage: {
             header: title ? { title, hasMediaAttachment: false } : undefined,
-            body: { text: body },
+            body: { text: clip(body, MAX_BODY) },
             footer: footer ? { text: footer } : undefined,
             nativeFlowMessage: { buttons, messageParamsJson: '', messageVersion: 1 }
         }
