@@ -112,6 +112,7 @@ function registerCommands(router) {
     safeCommand(router, ['togglesaldo', 'setsaldo'], command.toggleSaldo);
     safeCommand(router, ['togglewelcome', 'setwelcome'], command.toggleWelcome);
     safeCommand(router, 'togglerating', command.toggleRating);
+    safeCommand(router, ['toggleflashsale', 'toggleflashsales'], command.toggleFlashSale);
     safeCommand(router, ['compactlist', 'togglecompactlist'], command.toggleCompactListCommand);
     safeCommand(router, ['autosuggest', 'toggleautosuggest'], command.toggleAutoSuggestCommand);
     safeCommand(router, ['togglerestokinfo', 'togglelastrestock', 'togglerestock'], command.toggleShowLastRestockCommand);
@@ -202,6 +203,7 @@ function registerCommands(router) {
     router.command(['caracs'], command.caraCS);
     router.command(['caratoggle', 'caratogglefitur'], command.caraToggleFeature);
     router.command('caratogglerating', command.caraToggleRating);
+    router.command(['caraflashsale', 'caratoggleflashsale'], command.caraFlashSale);
     router.command(['caratogglerestokinfo', 'caratogglelastrestock', 'cararestokinfo'], command.caraToggleRestokInfo);
     router.command('caracycle', command.caraCycle);
     router.command(['carabroadcast'], command.caraBroadcast);

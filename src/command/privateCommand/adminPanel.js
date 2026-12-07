@@ -50,6 +50,8 @@ const getAdminPanelContent = () => {
     text += '`.addcs` `.removecs` `.listcs` `.togglesaldo` `.togglewelcome` `.togglerestokinfo`\n\n';
     text += '*Rating Produk*\nPenilaian bintang dan ulasan pembeli setelah pesanan selesai.\n';
     text += '`.togglerating` - Cek status rating\n`.caratogglerating` - Panduan mengatur rating\n\n';
+    text += '*Flash Sale*\nHarga promo berkuota dari dashboard web.\n';
+    text += '`.toggleflashsale` - Cek/atur flash sale\n`.caraflashsale` - Panduan flash sale\n\n';
 
     text += '*Group Settings*\n';
     text += '`.compactlist` `.autosuggest`\n\n';

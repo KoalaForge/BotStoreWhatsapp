@@ -77,6 +77,7 @@ const listVoucher = require('./privateCommand/listVoucher');
 const setTopupPrefix = require('./privateCommand/setTopupPrefix');
 const setFee = require('./privateCommand/setFee');
 const { toggleSaldo, toggleWelcome, toggleRating } = require('./privateCommand/toggleFeature');
+const toggleFlashSale = require('./privateCommand/toggleFlashSale');
 const toggleWhitelist = require('./privateCommand/toggleWhitelist');
 const { listWhitelist, approveWhitelist, rejectWhitelist } = require('./privateCommand/whitelistAdmin');
 const caraWhitelist = require('./helpCommand/caraWhitelist');
@@ -133,6 +134,7 @@ const caraAddVariant = require('./helpCommand/caraAddVariant');
 const caraSetSnkVariant = require('./helpCommand/caraSetSnkVariant');
 const caraDelVariantSnk = require('./helpCommand/caraDelVariantSnk');
 const caraPullStock = require('./helpCommand/caraPullStock');
+const caraFlashSale = require('./helpCommand/caraFlashSale');
 const caraAddAdmin = require('./helpCommand/caraAddAdmin');
 const caraDeleteAdmin = require('./helpCommand/caraDeleteAdmin');
 const caraActivateProduct = require('./helpCommand/caraActivateProduct');
@@ -233,6 +235,7 @@ module.exports = {
     toggleSaldo,
     toggleWelcome,
     toggleRating,
+    toggleFlashSale,
     toggleWhitelist,
     listWhitelist,
     approveWhitelist,
@@ -278,6 +281,7 @@ module.exports = {
     delProductVariantSnk,
     caraDelVariantSnk,
     caraPullStock,
+    caraFlashSale,
     caraAddAdmin,
     caraDeleteAdmin,
     caraActivateProduct,
