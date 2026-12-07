@@ -83,6 +83,10 @@ function resolveTap(id, screen, state = null) {
         return { text: id === 'pay:confirm' ? '1' : '2' };
     }
 
+    if ((m = id.match(/^admin:([a-z]+)$/))) {
+        return { text: `.adminmenu ${m[1]}` };
+    }
+
     if ((m = id.match(/^topup:(\d+)$/))) {
         return { text: `topup ${m[1]}` };
     }

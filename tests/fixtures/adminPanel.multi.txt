@@ -1,0 +1,57 @@
+*Admin Panel*
+
+*Produk*
+`.addproduct` `.delproduct` `.activateproduct` `.deactivateproduct`
+_Ban/Whitelist produk (semua variant):_ `.banproduct` `.unbanproduct` `.setproductwl` `.approveproduct` `.rejectproduct` `.listproductwl`
+
+*Variant*
+`.addvariant` `.delvariant` `.activateproductvariant` `.deactivateproductvariant` `.setharga` `.setvariantsnk` `.delvariantsnk`
+_Ban/Whitelist variant:_ `.banvariant` `.unbanvariant` `.listvariantban` `.setvariantwl` `.approvevariant` `.rejectvariant` `.listvariantwl` `.caravariantban` `.caravariantwl`
+
+*Tier Pricing (Grosir)*
+`.addtierpricing` `.deltierpricing` `.listtierpricing` `.cleartierpricing`
+
+*Stok*
+`.addstock` `.delstock` `.pullstock`
+
+*Admin & User*
+`.addadmin` `.deleteadmin` `.listadmin` `.banned` `.unbanned`
+
+*Saldo*
+`.addbalance` `.subtractbalance` `.checkbalance`
+
+*Voucher*
+`.addvoucher` `.deletevoucher` `.activatevoucher` `.deactivatevoucher` `.listvoucher`
+
+*Transaksi & Pengaturan*
+`.checktransaction` `.rekap` `.rekapproduk` `.setproductprefix` `.settopupprefix` `.setfee`
+
+*Platform*
+`.topupplatform` `.saldoplatform`
+
+*Cycle*
+`.cycle` `.cyclebulk` `.rekapcycle` `.ceksiklus` `.setcyclable` `.setcycleduration`
+
+*CS & Fitur*
+`.addcs` `.removecs` `.listcs` `.togglesaldo` `.togglewelcome` `.togglerestokinfo`
+
+*Rating Produk*
+Penilaian bintang dan ulasan pembeli setelah pesanan selesai.
+`.togglerating` - Cek status rating
+`.caratogglerating` - Panduan mengatur rating
+
+*Flash Sale*
+Harga promo berkuota dari dashboard web.
+`.toggleflashsale` - Cek/atur flash sale
+`.caraflashsale` - Panduan flash sale
+
+*Group Settings*
+`.compactlist` `.autosuggest`
+
+*Whitelist*
+`.togglewhitelist` `.listwhitelist` `.approvewhitelist` `.rejectwhitelist` `.carawhitelist`
+
+*Lainnya*
+`.broadcast` `.stock` `.listproduk`
+
+_Ketik .cara* untuk tutorial (contoh: .caraaddproduct)_
