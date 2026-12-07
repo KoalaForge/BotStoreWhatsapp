@@ -11,6 +11,7 @@ const messageFormatter = require('../utils/waMessageFormatter');
 const { flashPriceLabel } = require('../utils/flashPriceLabel');
 const settingsService = require('../services/settingsService');
 const { buildVariantMenu } = require('../utils/choiceScreens');
+const { renderTierLines, itemTiers } = require('../utils/tierLadder');
 
 async function getRatingSummaries(params) {
     try {
@@ -118,6 +119,7 @@ async function handleProductList(ctx) {
         text += '\n';
         variantItems.forEach((item, i) => {
             text += `*${i + 1}.* ${item.name} · ${flashPriceLabel(item, formatCurrency)} · ${item.stock} stok\n`;
+            text += renderTierLines(itemTiers(item));
         });
 
         const userId = ctx.from;

@@ -1,4 +1,5 @@
 const buyerNotesState = require('../state/buyerNotesState');
+const { orderLadderTiers } = require('../utils/tierLadder');
 const voucherState = require('../state/voucherState');
 const settingsService = require('../services/settingsService');
 const { buildOrderMenuText } = require('../utils/orderMenuText');
@@ -63,7 +64,9 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
     const resellerContext = isReseller ? { markupPerUnit, quantity: orderQuantity } : null;
     const voucherDetails = await orderService.getVoucherDetails(userId, subtotal, resellerContext);
     const saldoEnabled = settings?.saldoEnabled !== false;
-    const tierHint = (applicableTier || nextTier) ? { applicableTier, nextTier } : null;
+    const tierHint = (applicableTier || nextTier)
+        ? { applicableTier, nextTier, allTiers: orderLadderTiers(ctx, variant, isReseller) }
+        : null;
 
     const data = messageFormatter.formatOrderConfirmation({
         productName: product?.name || '',

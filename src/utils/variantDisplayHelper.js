@@ -21,6 +21,7 @@ async function buildVariantItems(ctx, product, ownerId) {
         for (const item of displayList) {
             const tierHint = item.tiers && item.tiers.length > 0 ? item.tiers[0] : null;
             variantItems.push({
+                tiers: item.tiers && item.tiers.length > 0 ? item.tiers : null,
                 name: item.displayName,
                 price: item.sellPrice,
                 originalPrice: item.originalPrice ?? null,
@@ -33,15 +34,17 @@ async function buildVariantItems(ctx, product, ownerId) {
     } else {
         const variants = await productVariantRepository.findActiveVariantsByProduct(ctx, product.code);
         const codeVariants = variants.map(v => v.codeVariant);
-        const [stockMap, prices, tierHints, flashes] = await Promise.all([
+        const [stockMap, prices, allTiers, flashes] = await Promise.all([
             stockRepository.countStockBatch(ctx, codeVariants),
             Promise.all(variants.map(v => ctx.pricingService.calculatePrice(v, ownerId))),
             Promise.all(variants.map(async (v) => {
                 const displayTiers = ctx.pricingService.getDisplayTiers(v);
                 if (displayTiers.length === 0) return null;
-                const minTier = displayTiers[0];
-                const tierUnitPrice = await ctx.pricingService.calculatePriceForQty(v, ownerId, minTier.min_qty);
-                return { minQty: minTier.min_qty, tierUnitPrice };
+                return Promise.all(displayTiers.map(async (t) => {
+                    const minQty = parseInt(t.min_qty, 10);
+                    const tierUnitPrice = await ctx.pricingService.calculatePriceForQty(v, ownerId, minQty);
+                    return { minQty, tierUnitPrice };
+                }));
             })),
             // Cheap when flash sale is off or has no campaign: entries are memoized
             // per request and the role lookup only runs for a matching variant.
@@ -58,7 +61,8 @@ async function buildVariantItems(ctx, product, ownerId) {
                 stock: stockMap.get(data.codeVariant) || 0,
                 code: data.codeVariant,
                 description: data.descriptionVariant || product.description || null,
-                tierHint: tierHints[i]
+                tiers: allTiers[i],
+                tierHint: allTiers[i] ? allTiers[i][0] : null
             });
         }
     }

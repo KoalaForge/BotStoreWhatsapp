@@ -1,4 +1,5 @@
 const productVariantRepository = require("../repositories/ProductVariantRepository");
+const { orderLadderTiers } = require('../utils/tierLadder');
 const stockRepository = require("../repositories/StockRepository");
 const productRepository = require("../repositories/ProductRepository");
 const resellerService = require("../services/resellerService");
@@ -184,7 +185,9 @@ async function prepareOrder(ctx, quantity = 1) {
     const { voucherCode, voucherDiscount, isCapped, totalPrice } = voucherDetails;
     const saldoEnabled = settings?.saldoEnabled !== false;
 
-    const tierHint = (applicableTier || nextTier) ? { applicableTier, nextTier } : null;
+    const tierHint = (applicableTier || nextTier)
+        ? { applicableTier, nextTier, allTiers: orderLadderTiers(ctx, variant, isReseller) }
+        : null;
 
     const data = messageFormatter.formatOrderConfirmation({
         productName: product.name,

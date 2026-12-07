@@ -176,3 +176,14 @@ describe('main menu order', () => {
         expect(sections[0].rows[0].rowId).toBe('menu:flash');
     });
 });
+
+describe('variant menu wholesale hint', () => {
+    test('a variant with tiers shows "Grosir ≥N pcs" in its row; one without does not', () => {
+        const rows = cs.buildVariantMenu([
+            { code: 'A', name: 'A', price: 10000, stock: 5, tiers: [{ minQty: 5, tierUnitPrice: 9000 }] },
+            { code: 'B', name: 'B', price: 10000, stock: 5, tiers: null }
+        ]).sections[0].rows;
+        expect(rows[0].description).toContain('Grosir ≥5 pcs');
+        expect(rows[1].description).not.toContain('Grosir');
+    });
+});

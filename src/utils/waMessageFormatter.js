@@ -1,4 +1,5 @@
 const moment = require('moment-timezone');
+const { renderTierLadder } = require('./tierLadder');
 const { formatMoney } = require('../database/models/money');
 const snkFormatter = require('./snkFormatter');
 const { parseOrderData } = require('./parser');
@@ -442,7 +443,11 @@ class MessageFormatter {
      * Build tier hint lines for order confirmation display
      * @private
      */
-    _buildTierHintLines({ applicableTier, nextTier }) {
+    _buildTierHintLines({ applicableTier, nextTier, allTiers = null }) {
+        // Own (non-reseller) variants: the full ladder, like the Telegram bot.
+        if (allTiers && allTiers.length > 0) {
+            return renderTierLadder(allTiers, applicableTier ? parseInt(applicableTier.min_qty, 10) : null);
+        }
         let lines = '';
         if (applicableTier) {
             lines += `_✓ Harga grosir aktif (min ${applicableTier.min_qty} pcs)_\n`;

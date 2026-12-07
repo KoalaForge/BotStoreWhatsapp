@@ -1,4 +1,5 @@
 const productVariantRepository = require("../repositories/ProductVariantRepository");
+const { orderLadderTiers } = require('../utils/tierLadder');
 const productRepository = require("../repositories/ProductRepository");
 const stockRepository = require("../repositories/StockRepository");
 const resellerVariantConfigRepository = require("../repositories/ResellerVariantConfigRepository");
@@ -100,7 +101,9 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
         const displayVariantName = resellerOrder?.displayName || variant.name;
         const productName = product?.name || '';
 
-        const tierHint = (applicableTier || nextTier) ? { applicableTier, nextTier } : null;
+        const tierHint = (applicableTier || nextTier)
+        ? { applicableTier, nextTier, allTiers: orderLadderTiers(ctx, variant, isReseller) }
+        : null;
 
         const data = messageFormatter.formatOrderConfirmation({
             productName: productName,

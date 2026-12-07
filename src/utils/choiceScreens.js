@@ -11,6 +11,7 @@
 
 const { formatCurrency } = require('./waFormatter');
 const { flashPriceLabel } = require('./flashPriceLabel');
+const { itemTiers, cheapestTierLabel } = require('./tierLadder');
 const { buildOrderConfirmationButtons } = require('./orderMenuText');
 
 const ROWS_PER_SECTION = 10;
@@ -70,7 +71,10 @@ function buildVariantMenu(items) {
     const rows = items.map((item, i) => ({
         rowId: `var:${item.code}`,
         title: `${i + 1}. ${item.name}`,
-        description: `${flashPriceLabel(item, formatCurrency)} | 📦 Stok: ${item.stock}`
+        description: [
+            `${flashPriceLabel(item, formatCurrency)} | 📦 Stok: ${item.stock}`,
+            cheapestTierLabel(itemTiers(item))
+        ].filter(Boolean).join(' | ')
     }));
     return {
         sections: [
