@@ -230,6 +230,30 @@ class BotUserRepository extends BaseRepository {
     }
 
     /**
+     * Read a user's UI mode ('tombol' | 'teks' | null when never set).
+     * @param {Object} context
+     * @param {string} idWhatsapp
+     */
+    async getUiMode(context, idWhatsapp) {
+        const user = await this.findByWhatsappId(context, idWhatsapp);
+        return user?.ui_mode || null;
+    }
+
+    /**
+     * Persist a user's UI mode.
+     * @param {Object} context
+     * @param {string} idWhatsapp
+     * @param {'tombol'|'teks'} mode
+     */
+    async setUiMode(context, idWhatsapp, mode) {
+        return await this.updateOne(
+            context,
+            jidQuery('idWhatsapp', idWhatsapp),
+            { $set: { ui_mode: mode } }
+        );
+    }
+
+    /**
      * Find users by whitelist_status with pagination.
      * Excludes banned users.
      * @param {Object} context

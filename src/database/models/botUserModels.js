@@ -67,6 +67,13 @@ const BotUserSchema = new Schema({
     whitelist_request_count: {
         type: Number,
         default: 0
+    },
+    // Per-user UI mode: 'tombol' (native buttons) | 'teks' (numbered text).
+    // null = follow the platform default.
+    ui_mode: {
+        type: String,
+        enum: ['tombol', 'teks', null],
+        default: null
     }
 }, {
     timestamps: true

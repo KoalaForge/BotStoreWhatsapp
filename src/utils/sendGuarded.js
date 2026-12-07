@@ -24,6 +24,8 @@
  * @param {Object} [opts={}]
  * @param {number} [opts.maxRetries=1] - extra attempts after the first (1 → 2 total)
  * @param {Object} [opts.debugKey=null] - rawMessage.key for [SENDDBG] @lid tracing
+ * @param {{message: Object, messageId: string, additionalNodes: Array}} [opts.relay]
+ *   Send via sock.relayMessage (interactive messages) instead of sendMessage.
  * @returns {Promise<Object>} Baileys sendMessage result
  */
 async function sendGuarded(sock, jid, content, options = {}, opts = {}) {
@@ -65,7 +67,16 @@ async function sendGuarded(sock, jid, content, options = {}, opts = {}) {
             if (wait > 0) await new Promise(r => setTimeout(r, wait));
         }
         try {
-            const _res = await sock.sendMessage(jid, content, options);
+            let _res;
+            if (opts.relay) {
+                // Interactive messages need explicit <biz> nodes, which
+                // sendMessage cannot attach — relay the prebuilt message.
+                const { message, messageId, additionalNodes } = opts.relay;
+                const id = await sock.relayMessage(jid, message, { messageId, additionalNodes });
+                _res = { key: { remoteJid: jid, fromMe: true, id: id || messageId }, message };
+            } else {
+                _res = await sock.sendMessage(jid, content, options);
+            }
             // [SENDDBG] temporary instrumentation — confirms send resolved and
             // to which JID. Remove once the @lid DM issue is root-caused.
             try {

@@ -113,6 +113,13 @@ const settingSchema = new Schema({
         required: false,
         default: false
     },
+    // Emergency switch for native buttons/lists in DM. Default OFF: nothing
+    // changes for users until the owner turns it on after the device test.
+    useButtons: {
+        type: Boolean,
+        required: false,
+        default: false
+    },
 }, {
     timestamps: true
 });

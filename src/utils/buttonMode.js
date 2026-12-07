@@ -1,0 +1,42 @@
+'use strict';
+
+/**
+ * Decides whether a reply may use native buttons/lists.
+ *
+ * Buttons are used only when ALL hold:
+ *   1. the chat is a DM (groups always get text),
+ *   2. the bot's `useButtons` setting is ON (emergency switch, default OFF),
+ *   3. the user's mode is 'tombol' — or never chosen and the platform default
+ *      (env BUTTON_DEFAULT_MODE, default 'teks') is 'tombol'.
+ *
+ * The message format per choice type comes from env so it can be swapped after
+ * the device test without a code change:
+ *   BUTTON_FORMAT_LIST    classicList | nativeList   (default classicList)
+ *   BUTTON_FORMAT_BUTTONS quickReply                 (default quickReply)
+ */
+
+const settingsService = require('../services/settingsService');
+const uiModeState = require('../state/uiModeState');
+
+async function shouldUseButtons(ctx) {
+    if (ctx.isGroup) return false;
+
+    try {
+        const settings = await settingsService.getSettings(ctx);
+        if (settings?.useButtons !== true) return false;
+    } catch {
+        return false; // fail closed: text is always safe
+    }
+
+    const userMode = await uiModeState.getMode(ctx);
+    const mode = userMode || (process.env.BUTTON_DEFAULT_MODE === 'tombol' ? 'tombol' : 'teks');
+    return mode === 'tombol';
+}
+
+/** @param {'list'|'buttons'} [kind] */
+function getFormat(kind = 'list') {
+    if (kind === 'buttons') return process.env.BUTTON_FORMAT_BUTTONS || 'quickReply';
+    return process.env.BUTTON_FORMAT_LIST || 'classicList';
+}
+
+module.exports = { shouldUseButtons, getFormat };
