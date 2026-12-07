@@ -10,6 +10,7 @@ const variantAccessGuard = require('../services/variantAccessGuard');
 const messageFormatter = require('../utils/waMessageFormatter');
 const { flashPriceLabel } = require('../utils/flashPriceLabel');
 const settingsService = require('../services/settingsService');
+const { buildVariantMenu } = require('../utils/choiceScreens');
 
 async function getRatingSummaries(params) {
     try {
@@ -125,11 +126,22 @@ async function handleProductList(ctx) {
             productCode: getProduct.code
         });
 
-        await sendWithBanner(
-            ctx,
-            `${text}\n_Ketik nomor variasi untuk memilih._\n_Ketik *0* atau *kembali* untuk kembali._`,
-            banner
-        );
+        const textMessage = `${text}\n_Ketik nomor variasi untuk memilih._\n_Ketik *0* atau *kembali* untuk kembali._`;
+        const sendText = () => sendWithBanner(ctx, textMessage, banner);
+
+        if (await ctx.canUseInteractive?.()) {
+            // Button mode: header + rating only; the variants are the list rows.
+            let intro = `*${getProduct.name}*\n`;
+            if (getProduct.description) intro += `_"${getProduct.description}"_\n`;
+            if (ratingLine) intro += `${ratingLine}\n`;
+            intro += `\nTerjual ${totalSoldStock} pcs\n\n_Pilih varian lewat tombol, atau ketik nomornya._`;
+            await ctx.replyWithList(intro, 'Pilih Varian', buildVariantMenu(variantItems).sections, {
+                onFallback: sendText
+            });
+            return;
+        }
+
+        await sendText();
     } catch (err) {
         console.log(err);
         ctx.reply("*Terjadi kesalahan, silakan coba lagi.*");

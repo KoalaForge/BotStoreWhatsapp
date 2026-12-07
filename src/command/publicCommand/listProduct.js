@@ -13,6 +13,7 @@ const groupListCache = require('../../state/groupListCache');
 const { resolveBanner, sendWithBanner } = require('../../utils/bannerResolver');
 const { buildCSInline } = require('./cs');
 const { buildVariantItems } = require('../../utils/variantDisplayHelper');
+const { buildMainMenu } = require('../../utils/choiceScreens');
 const { getStockTerjualBatch } = require('../../utils/stockUtils');
 const { buildGreeting } = require('../../utils/greetingHelper');
 const { getCompanyName } = require('../../utils/getCompanyName');
@@ -233,6 +234,47 @@ const listProduct = async (ctx) => {
         }
 
         screenState.setScreen(jid, 'PRODUCT_LIST', {});
+
+        // Button mode (DM): welcome + saldo as the body, catalog and shortcuts as
+        // list rows. Failure falls back to the exact text screen below.
+        const sendInteractiveMenu = async () => {
+            const flashActive = await flashSaleService.hasEligibleItems(ctx).catch(() => false);
+            const menuProducts = allProducts
+                .map((product, i) => ({
+                    code: product.code,
+                    name: product.name,
+                    index: i + 1,
+                    variants: variantsByProduct[i] || []
+                }))
+                .filter(p => p.variants.length > 0);
+            const intro = [
+                `Halo ka, ${displayName}! 👋`,
+                `${greeting.text} ${greeting.emoji}`,
+                '',
+                `Selamat datang di *${companyName}* 🚀`,
+                '',
+                `💎 *Saldo* : ${formatMoney(balance)}`,
+                ...(csLine ? [`🛟 *CS*    : ${csLine.replace(/^\*CS:\*\s*/, '')}`] : []),
+                ...(flashActive ? ['', '🔥 *Flash Sale sedang berlangsung!*'] : []),
+                '',
+                '_Pilih produk lewat tombol di bawah. Atau ketik_ buy <kode> <jumlah> _/_ buynow <kode> <jumlah>'
+            ].join('\n');
+
+            screenState.setScreen(jid, 'PRODUCT_LIST', {});
+            await ctx.replyWithList(
+                intro,
+                'Pilih Disini',
+                buildMainMenu({ products: menuProducts, flashActive }).sections,
+                {
+                    onFallback: () => sendWithBanner(ctx, lines.join('\n'), banner, { mentions: [senderJid] })
+                }
+            );
+        };
+
+        if (!ctx.isGroup && await ctx.canUseInteractive?.()) {
+            await sendInteractiveMenu();
+            return;
+        }
 
         const sentMsg = await sendWithBanner(ctx, lines.join('\n'), banner, { mentions: [senderJid] });
 
