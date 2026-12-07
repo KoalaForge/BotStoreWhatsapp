@@ -95,6 +95,18 @@ function buildPayConfirmButtons() {
     ];
 }
 
+function buildHistoryTypeButtons() {
+    return [
+        { id: 'hist:pembelian', text: 'Pembelian' },
+        { id: 'hist:deposit', text: 'Deposit' }
+    ];
+}
+
+/** @param {'pembelian'|'deposit'} kind */
+function buildHistoryExportButtons(kind) {
+    return [{ id: `hist:${kind}-all`, text: 'Export semua' }];
+}
+
 function buildTopupMenu() {
     const rows = TOPUP_PRESETS.map(n => ({
         rowId: `topup:${n}`,
@@ -129,6 +141,8 @@ module.exports = {
     buildVariantMenu,
     buildOrderMenu,
     buildPayConfirmButtons,
+    buildHistoryTypeButtons,
+    buildHistoryExportButtons,
     buildTopupMenu,
     buildFlashMenu
 };

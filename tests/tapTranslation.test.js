@@ -58,6 +58,13 @@ describe('resolveTap — tap id + current screen → equivalent typed input', ()
         expect(resolveTap('rate:4', 'ORDER_CONFIRM')).toEqual({ stale: true });
     });
 
+    test('history taps map to the typed riwayat commands from any screen', () => {
+        expect(resolveTap('hist:pembelian', null)).toEqual({ text: 'riwayat pembelian' });
+        expect(resolveTap('hist:deposit', 'ORDER_CONFIRM')).toEqual({ text: 'riwayat deposit' });
+        expect(resolveTap('hist:pembelian-all', null)).toEqual({ text: 'riwayat pembelian semua' });
+        expect(resolveTap('hist:deposit-all', null)).toEqual({ text: 'riwayat deposit semua' });
+    });
+
     test('unknown or empty ids are not translated', () => {
         expect(resolveTap('whatever:1', null)).toBeNull();
         expect(resolveTap('', null)).toBeNull();

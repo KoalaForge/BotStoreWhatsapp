@@ -3,6 +3,20 @@ const productVariantRepository = require('../../repositories/ProductVariantRepos
 const productRepository = require('../../repositories/ProductRepository');
 const resellerService = require('../../services/resellerService');
 const moment = require('moment-timezone');
+const { buildHistoryTypeButtons, buildHistoryExportButtons } = require('../../utils/choiceScreens');
+
+/** Send text with buttons in button mode; the plain text otherwise (or on failure). */
+async function replyMaybeButtons(ctx, text, buttons) {
+    if (await ctx.canUseInteractive?.()) {
+        // A button body is capped (~1000 chars): send a long list whole, buttons after it.
+        if (text.length > 900) {
+            await ctx.reply(text);
+            return ctx.replyWithButtons('_Pilih tindakan:_', buttons, { onFallback: () => {} });
+        }
+        return ctx.replyWithButtons(text, buttons, { onFallback: () => ctx.reply(text) });
+    }
+    return ctx.reply(text);
+}
 
 /**
  * Resolve product name from variant code (handles both normal and reseller).
@@ -29,6 +43,14 @@ async function resolveProductName(ctx, variantCode) {
 const showTransactionHistory = async (ctx) => {
     try {
         const message = '*Riwayat Transaksi*\n\n_Pilih jenis riwayat:_\n\nKetik *riwayat pembelian* atau *riwayat deposit*';
+        if (await ctx.canUseInteractive?.()) {
+            await ctx.replyWithButtons(
+                '*Riwayat Transaksi*\n\n_Pilih jenis riwayat, atau ketik_ riwayat pembelian / riwayat deposit',
+                buildHistoryTypeButtons(),
+                { onFallback: () => ctx.reply(message) }
+            );
+            return;
+        }
         await ctx.reply(message);
     } catch (error) {
         console.error('Error in showTransactionHistory:', error);
@@ -79,7 +101,7 @@ const showPurchaseHistory = async (ctx) => {
         }
 
         message += '_Ketik *riwayat pembelian semua* untuk export_';
-        await ctx.reply(message);
+        await replyMaybeButtons(ctx, message, buildHistoryExportButtons('pembelian'));
     } catch (error) {
         console.error('Error in showPurchaseHistory:', error);
         await ctx.reply('*Terjadi kesalahan, silakan coba lagi.*');
@@ -120,7 +142,7 @@ const showDepositHistory = async (ctx) => {
         }
 
         message += '_Ketik *riwayat deposit semua* untuk export_';
-        await ctx.reply(message);
+        await replyMaybeButtons(ctx, message, buildHistoryExportButtons('deposit'));
     } catch (error) {
         console.error('Error in showDepositHistory:', error);
         await ctx.reply('*Terjadi kesalahan, silakan coba lagi.*');

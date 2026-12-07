@@ -35,6 +35,10 @@ const GLOBAL_TEXT = {
     'menu:flash': 'flash sale',
     'menu:cara': 'cara order',
     'menu:list': 'list produk',
+    'hist:pembelian': 'riwayat pembelian',
+    'hist:deposit': 'riwayat deposit',
+    'hist:pembelian-all': 'riwayat pembelian semua',
+    'hist:deposit-all': 'riwayat deposit semua',
     'nav:back': '0',
     'nav:cancel': 'batal'
 };
