@@ -19,9 +19,7 @@ const { resolveTap } = require('../src/utils/callbackIds');
 const { makeRaw, receive } = require('./helpers/harness');
 
 // Normalise EOL: git autocrlf may check the fixtures out with CRLF on Windows.
-const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8').replace(/
-/g, '
-');
+const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8').replace(/\r\n/g, '\n');
 
 function newRouter() {
     const router = new MessageRouter();
