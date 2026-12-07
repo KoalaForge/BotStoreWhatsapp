@@ -13,6 +13,7 @@ const { isFeatureEnabled } = require('../utils/featureFlags');
 const { getMessageText } = require('../utils/messageContext');
 const variantAccessGuard = require('../services/variantAccessGuard');
 const { buildSnapshot } = require('../utils/flashSaleCheckout');
+const { buildPayConfirmButtons } = require('../utils/choiceScreens');
 
 async function handlePayWithBalance(ctx) {
     try {
@@ -117,7 +118,16 @@ async function handlePayWithBalance(ctx) {
             ...buildSnapshot(effectivePrice, orderCtx.flashSale)
         });
 
-        await ctx.reply(`${data}\n\n*1.* Ya, Bayar\n*2.* Batal\n\n_Ketik nomor untuk memilih_`);
+        const confirmText = `${data}\n\n*1.* Ya, Bayar\n*2.* Batal\n\n_Ketik nomor untuk memilih_`;
+        if (await ctx.canUseInteractive?.()) {
+            await ctx.replyWithButtons(
+                `${data}\n\n_Konfirmasi pembayaran dengan saldo, atau ketik 1 (bayar) / 2 (batal)._`,
+                buildPayConfirmButtons(),
+                { onFallback: () => ctx.reply(confirmText) }
+            );
+        } else {
+            await ctx.reply(confirmText);
+        }
 
     } catch (err) {
         console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]:`, {

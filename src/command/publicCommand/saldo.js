@@ -6,6 +6,7 @@ const { getCompanyName } = require('../../utils/getCompanyName');
 const settingsService = require('../../services/settingsService');
 const { isFeatureEnabled } = require('../../utils/featureFlags');
 const screenState = require('../../state/screenState');
+const { buildTopupMenu } = require('../../utils/choiceScreens');
 
 const saldoCommand = async (ctx) => {
     try {
@@ -59,6 +60,16 @@ const saldoCommand = async (ctx) => {
 
         if (!ctx.isGroup) {
             screenState.setScreen(jid, 'SALDO_TOPUP');
+        }
+
+        if (!ctx.isGroup && await ctx.canUseInteractive?.()) {
+            await ctx.replyWithList(
+                `*Saldo — ${companyName}*\n\n*Saldo:* ${formatMoney(userBalance.balance)}\n\n_Pilih nominal top-up lewat tombol, atau ketik_ topup <nominal> _(min. 5.000)._`,
+                'Pilih Nominal',
+                buildTopupMenu().sections,
+                { onFallback: () => ctx.reply(text) }
+            );
+            return;
         }
 
         await ctx.reply(text);
