@@ -11,11 +11,15 @@ const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 const { getMessageText } = require('../utils/messageContext');
 const screenState = require('../state/screenState');
 const variantAccessGuard = require('../services/variantAccessGuard');
+const flashSaleCheckout = require('../utils/flashSaleCheckout');
+const { checkShownPrice } = flashSaleCheckout;
 const { randomUUID } = require('crypto');
 
 async function payWithQris(ctx) {
     // Tracks stock claimed before QRIS gen — restored on any post-claim failure
     let claimedStockItems = null;
+    // Flash quota held by this handler until the order items are persisted
+    let claimedFlashQuota = null;
     let isResellerOrder = false;
 
     try {
@@ -48,8 +52,14 @@ async function payWithQris(ctx) {
             resellerOrder,
             quantity: orderAmount
         });
-        const { product, variant, effectivePrice, isReseller, markupPerUnit, displayVariantName } = orderCtx;
+        const { product, variant, effectivePrice, flashSale, isReseller, markupPerUnit, displayVariantName } = orderCtx;
         isResellerOrder = isReseller;
+
+        // Never charge more than the flash price the buyer was shown
+        const priceChangedMessage = checkShownPrice(screenEntry, { effectivePrice, flashSale });
+        if (priceChangedMessage) {
+            return ctx.reply(priceChangedMessage);
+        }
 
         // Per-variant access guard (ban + whitelist; both default off)
         const accessGuard = await variantAccessGuard.checkPayment(ctx, userId, variant.codeVariant, product.code, {
@@ -114,6 +124,21 @@ async function payWithQris(ctx) {
 
         const { stockItems } = stockResult;
         claimedStockItems = stockItems;
+
+        // CLAIM FLASH QUOTA after stock and before the QRIS exists, so a buyer
+        // never receives a QRIS at a flash price whose quota is gone. Held here
+        // until the order items are persisted (see the catch block).
+        const quotaResult = await flashSaleCheckout.claimForOrder(ctx, {
+            flashSale,
+            userId,
+            quantity: orderAmount
+        });
+        if (!quotaResult.ok) {
+            await orderService.restoreClaimedStock(ctx, { stockItems, isReseller: isResellerOrder });
+            claimedStockItems = null;
+            return ctx.reply(quotaResult.message);
+        }
+        claimedFlashQuota = quotaResult.claimed;
 
         await ctx.reply("⏳ Membuat pembayaran...");
 
@@ -196,11 +221,13 @@ async function payWithQris(ctx) {
                 productCode: product.code,
                 productName: product.name,
                 variantName: displayVariantName
-            }
+            },
+            flashSale: flashSaleCheckout.toItemSnapshot(flashSale)
         }]);
 
-        // Stock now bound to a persisted transaction — disarm rollback
+        // Stock and flash quota now bound to a persisted transaction — disarm rollback
         claimedStockItems = null;
+        claimedFlashQuota = null;
 
         // Clear reseller, notes, and screen state after successful order creation
         screenState.clear(userId);
@@ -217,6 +244,8 @@ async function payWithQris(ctx) {
                 .catch((restoreErr) => console.error('[ payWithQris ] restore failed:', restoreErr.message));
             claimedStockItems = null;
         }
+        await flashSaleCheckout.releaseClaim(claimedFlashQuota);
+        claimedFlashQuota = null;
         console.error(`[ ERROR ] [${moment().format("YYYY-MM-DD HH:mm:ss")}]:`, {
             userId: ctx.from,
             error: err.message,

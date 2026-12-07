@@ -170,6 +170,10 @@ async function detectPaymentAndDeliver(sock, context, transaction, statusData) {
                 orderItemId: item._id
             });
         }
+
+        // Paid: count flash sale units as sold (display counter, idempotent, best-effort)
+        await transactionItemsHelper.markFlashSoldCompat(context, transaction)
+            .catch((err) => console.error('[ ProcessTransaction ] markFlashSold failed:', err.message));
     }
 
     // Deliver via shared service (handles QRIS message deletion + handler dispatch)

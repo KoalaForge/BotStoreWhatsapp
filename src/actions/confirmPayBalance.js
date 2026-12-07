@@ -19,6 +19,9 @@ const screenState = require('../state/screenState');
 const { jidQuery } = require('../utils/jidHelper');
 const { sendGroupAck } = require('../utils/groupReply');
 const variantAccessGuard = require('../services/variantAccessGuard');
+const flashSaleCheckout = require('../utils/flashSaleCheckout');
+const transactionItemsHelper = require('../utils/transactionItemsHelper');
+const { checkShownPrice } = flashSaleCheckout;
 const { randomUUID } = require('crypto');
 
 /**
@@ -32,6 +35,8 @@ function formatBalanceHistoryDescription(action, productName, variantName, quant
 async function confirmPayBalance(ctx) {
     // Tracks stock claimed before balance deduct — restored on any post-claim failure
     let claimedStockItems = null;
+    // Flash quota held by this handler until the order items are persisted
+    let claimedFlashQuota = null;
     let isResellerOrder = false;
 
     try {
@@ -79,8 +84,14 @@ async function confirmPayBalance(ctx) {
             resellerOrder,
             quantity: orderAmount
         });
-        const { product, variant, effectivePrice, isReseller, markupPerUnit, displayVariantName } = orderCtx;
+        const { product, variant, effectivePrice, flashSale, isReseller, markupPerUnit, displayVariantName } = orderCtx;
         isResellerOrder = isReseller;
+
+        // Never charge more than the flash price the buyer was shown
+        const priceChangedMessage = checkShownPrice(screenEntry, { effectivePrice, flashSale });
+        if (priceChangedMessage) {
+            return ctx.reply(priceChangedMessage);
+        }
 
         // Per-variant access guard (ban + whitelist; both default off)
         const accessGuard = await variantAccessGuard.checkPayment(ctx, userId, variant.codeVariant, product.code, {
@@ -148,6 +159,20 @@ async function confirmPayBalance(ctx) {
 
         const { dataStock, stockItems } = stockResult;
         claimedStockItems = stockItems;
+
+        // CLAIM FLASH QUOTA after stock and before any balance moves. Held here
+        // until the order items are persisted (see the catch block).
+        const quotaResult = await flashSaleCheckout.claimForOrder(ctx, {
+            flashSale,
+            userId,
+            quantity: orderAmount
+        });
+        if (!quotaResult.ok) {
+            await orderService.restoreClaimedStock(ctx, { stockItems, isReseller: isResellerOrder });
+            claimedStockItems = null;
+            return ctx.reply(quotaResult.message);
+        }
+        claimedFlashQuota = quotaResult.claimed;
 
         // Stock secured — now safe to consume the confirmation message + show processing toast
         await ctx.reply('Memproses pesanan...');
@@ -237,7 +262,7 @@ async function confirmPayBalance(ctx) {
         }
 
         // Create transaction record
-        await transactionService.createTransaction(ctx, {
+        const createdTransaction = await transactionService.createTransaction(ctx, {
             transactionId: uniqCode,
             user_id: userId,
             transaction_type: "product",
@@ -275,7 +300,8 @@ async function confirmPayBalance(ctx) {
                 productCode: product.code,
                 productName: product.name,
                 variantName: displayVariantName
-            }
+            },
+            flashSale: flashSaleCheckout.toItemSnapshot(flashSale)
         }]);
 
         await orderService.finalizeTrackedStock(ctx, {
@@ -284,8 +310,16 @@ async function confirmPayBalance(ctx) {
             transactionId: uniqCode
         });
 
-        // Stock now persisted on transaction items — disarm rollback
+        // Stock and flash quota now persisted on the transaction — disarm rollback
         claimedStockItems = null;
+        claimedFlashQuota = null;
+
+        // Balance orders are paid on the spot: record the flash sale as sold now
+        // (display counter only; best-effort, never fails a paid order).
+        if (flashSale) {
+            await transactionItemsHelper.markFlashSoldCompat(ctx.repositoryContext, { _id: createdTransaction?._id, transactionId: uniqCode })
+                .catch((err) => console.error('[ confirmPayBalance ] markFlashSold failed:', err.message));
+        }
 
         // Set cycle eligibility for normal (non-reseller) orders
         if (!isResellerOrder) {
@@ -412,6 +446,8 @@ async function confirmPayBalance(ctx) {
                 .catch((restoreErr) => console.error('[ confirmPayBalance ] restore failed:', restoreErr.message));
             claimedStockItems = null;
         }
+        await flashSaleCheckout.releaseClaim(claimedFlashQuota);
+        claimedFlashQuota = null;
         console.error(`[ ERROR ] [${moment().format("YYYY-MM-DD HH:mm:ss")}]:`, {
             userId: ctx.from,
             error: err.message,

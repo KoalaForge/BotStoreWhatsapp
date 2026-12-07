@@ -17,6 +17,7 @@ const repositoryContext = require('./repositoryContext');
 const transactionService = require('./transactionService');
 const orderService = require('./orderService');
 const orderTransactionItemService = require('./orderTransactionItemService');
+const transactionItemsHelper = require('../utils/transactionItemsHelper');
 const gatewayResolverService = require('./payment/GatewayResolverService');
 const modeService = require('./modeService');
 const { deliverTransaction } = require('./waTransactionDeliveryService');
@@ -163,6 +164,10 @@ class WaPaymentTriggerService {
                 orderItemId: item._id
             });
         }
+
+        // Paid: count flash sale units as sold (display counter, idempotent, best-effort)
+        await transactionItemsHelper.markFlashSoldCompat(context, transaction)
+            .catch((err) => console.error('[ waPaymentTrigger ] markFlashSold failed:', err.message));
 
         // 5. Resolve WaConnection for WhatsApp messaging
         const connection = waBotManager.getBotInstance(transaction.botId);

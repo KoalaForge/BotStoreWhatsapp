@@ -4,6 +4,7 @@ const stockRepository = require('../repositories/StockRepository');
 const ownerBalanceService = require('../services/ownerBalanceService');
 const TransactionModel = require('../database/models/transactionModels');
 const cycleService = require('../services/cycleService');
+const flashSaleRepository = require('../repositories/FlashSaleRepository');
 
 /**
  * Transaction Items Helper
@@ -109,6 +110,10 @@ async function restoreStockCompat(context, transaction) {
         return;
     }
 
+    // Give back flash sale quota FIRST: it must happen for reseller and normal
+    // orders alike, and must not depend on stock restoration succeeding.
+    await releaseFlashQuotaCompat(context, transaction);
+
     // RESELLER orders: restore to platform stock (ownerId=null)
     if (transaction.is_reseller_order) {
         const items = await orderTransactionItemService.getTransactionItems(context, transaction.transactionId);
@@ -180,6 +185,83 @@ async function restoreStockCompat(context, transaction) {
 }
 
 /**
+ * Flash sale items of a transaction (those priced via a campaign).
+ * @private
+ */
+async function getFlashItems(context, transaction) {
+    const items = await orderTransactionItemService.getTransactionItems(context, transaction.transactionId);
+    return (items || []).filter((item) => item.flash_sale_item_id);
+}
+
+/**
+ * Flip a one-way idempotency flag on the transaction. Returns true only for
+ * the single caller that flips it. Keyed by _id (not transactionId) so another
+ * tenant's transaction can never be hit. The flag is set BEFORE the counter
+ * update, so a crash in between leaks a slot instead of double-counting it.
+ * @private
+ */
+async function claimFlashFlag(transaction, flag) {
+    const result = await TransactionModel.updateOne(
+        { _id: transaction._id, [flag]: { $ne: true } },
+        { $set: { [flag]: true } }
+    );
+    return result.modifiedCount === 1;
+}
+
+/**
+ * Release flash sale quota claimed for a cancelled/expired order.
+ * Idempotent via the flash_quota_released flag; a failure on one item never
+ * blocks the others.
+ *
+ * @param {Object} context - Repository context
+ * @param {Object} transaction - Transaction document
+ * @returns {Promise<void>}
+ */
+async function releaseFlashQuotaCompat(context, transaction) {
+    const flashItems = await getFlashItems(context, transaction);
+    if (flashItems.length === 0) return;
+    if (!await claimFlashFlag(transaction, 'flash_quota_released')) return;
+
+    for (const item of flashItems) {
+        try {
+            await flashSaleRepository.releaseQuota(item.flash_sale_item_id, item.quantity);
+        } catch (err) {
+            console.error('[ transactionItemsHelper ] flash quota release failed:', {
+                transactionId: transaction.transactionId,
+                flashSaleItemId: item.flash_sale_item_id,
+                error: err.message
+            });
+        }
+    }
+}
+
+/**
+ * Record a paid order's flash items as sold (display counter only; never gates
+ * availability). Idempotent via the flash_sold_recorded flag.
+ *
+ * @param {Object} context - Repository context
+ * @param {Object} transaction - Transaction document
+ * @returns {Promise<void>}
+ */
+async function markFlashSoldCompat(context, transaction) {
+    const flashItems = await getFlashItems(context, transaction);
+    if (flashItems.length === 0) return;
+    if (!await claimFlashFlag(transaction, 'flash_sold_recorded')) return;
+
+    for (const item of flashItems) {
+        try {
+            await flashSaleRepository.markSold(item.flash_sale_item_id, item.quantity);
+        } catch (err) {
+            console.error('[ transactionItemsHelper ] flash markSold failed:', {
+                transactionId: transaction.transactionId,
+                flashSaleItemId: item.flash_sale_item_id,
+                error: err.message
+            });
+        }
+    }
+}
+
+/**
  * Check if transaction has items
  * @param {Object} context - Repository context
  * @param {Object} transaction - Transaction document
@@ -193,5 +275,7 @@ async function hasItems(context, transaction) {
 module.exports = {
     getOrderDataCompat,
     restoreStockCompat,
+    releaseFlashQuotaCompat,
+    markFlashSoldCompat,
     hasItems
 };
