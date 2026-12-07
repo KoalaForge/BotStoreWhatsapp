@@ -159,14 +159,14 @@ async function payWithQris(ctx) {
 
         // Convert HTML message to WhatsApp markdown
         const { htmlToWhatsApp } = require('../utils/waFormatter');
-        const waMessage = htmlToWhatsApp(qrisMessage);
+        // The cancel hint rides in the caption: one bubble, so deleting the QR removes it all.
+        const waMessage = `${htmlToWhatsApp(qrisMessage)}
+
+_Ketik *batal* untuk membatalkan pesanan_`;
 
         const sentMsg = imageBuffer
             ? await ctx.sendImage(imageBuffer, waMessage)
             : await ctx.reply(waMessage);
-
-        // Send cancel instruction as plain text
-        await ctx.reply('_Ketik *batal* untuk membatalkan pesanan_');
 
         // Extract message key for transaction tracking
         const msgKey = sentMsg?.key || null;
