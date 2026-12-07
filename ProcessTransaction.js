@@ -1,6 +1,7 @@
 const clc = require('cli-color')
 const moment = require('moment-timezone')
 const { withRetry } = require('./src/utils/waRetry')
+const { filterTransactionsByAllowlist } = require('./src/utils/localAllowlist')
 
 const transactionRepository = require('./src/repositories/TransactionRepository');
 const repositoryContext = require('./src/services/repositoryContext');
@@ -368,7 +369,10 @@ async function ProcessingTransaction(sock, botId = null, opts = {}) {
             queryFilter.botId = botId;
         }
 
-        const pendingTransactions = await transactionRepository.findAllUnscoped(queryFilter);
+        // LOCAL_ALLOWLIST: only transactions of allowed chats are touched at all.
+        const pendingTransactions = filterTransactionsByAllowlist(
+            await transactionRepository.findAllUnscoped(queryFilter)
+        );
 
         if (pendingTransactions.length === 0) return;
 

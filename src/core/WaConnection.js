@@ -18,6 +18,7 @@ const {
     dropCacheForBot: dropGroupMetaCache,
 } = require('../utils/groupMetadataCache');
 const qrcode = require('qrcode');
+const { guardSocket: guardSocketWithAllowlist } = require('../utils/localAllowlist');
 
 // Events that are too large or too sensitive to forward via the raw passthrough.
 // `creds.update` contains noise/identity keys + thousands of preKeys (~650KB
@@ -750,6 +751,9 @@ class WaConnection extends EventEmitter {
                 return false;
             },
         });
+        // LOCAL_ALLOWLIST: the socket itself refuses to talk to anyone else, so no
+        // background job (reminders, broadcasts, notifications) can reach old users.
+        guardSocketWithAllowlist(this.sock);
         socketRef = this.sock;
         // Tag the sock so cache helpers (groupMetadataCache, groupAdminIndex)
         // can resolve botId without callers threading it through. Cache keys

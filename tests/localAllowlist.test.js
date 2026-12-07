@@ -1,5 +1,5 @@
 const WaCtx = require('../src/whatsapp/WaCtx');
-const { isAllowedByLocalAllowlist, parseAllowlist } = require('../src/utils/localAllowlist');
+const { isAllowedByLocalAllowlist, parseAllowlist, _resetLearnedForTests } = require('../src/utils/localAllowlist');
 const { makeRaw, createFakeSock, GROUP } = require('./helpers/harness');
 
 const ctxFor = (raw) => new WaCtx(createFakeSock(), raw, null);
@@ -7,6 +7,8 @@ const DM = '6281111111111@s.whatsapp.net';
 const OTHER = '6282222222222@s.whatsapp.net';
 
 describe('LOCAL_ALLOWLIST gate', () => {
+    beforeEach(() => _resetLearnedForTests());
+
     test('unset or empty → everyone is allowed (production behaviour unchanged)', () => {
         const ctx = ctxFor(makeRaw.text('halo', { jid: OTHER }));
         expect(isAllowedByLocalAllowlist(ctx, undefined)).toBe(true);
@@ -38,11 +40,10 @@ describe('LOCAL_ALLOWLIST gate', () => {
         expect(isAllowedByLocalAllowlist(ctxFor(raw), '999000111')).toBe(true);
     });
 
-    test('group message: judged by the sender, not the group', () => {
+    test('group messages are ignored while the gate is on, even from an allowed sender', () => {
         const fromAllowed = makeRaw.text('.list', { jid: GROUP, participant: DM });
-        const fromOther = makeRaw.text('.list', { jid: GROUP, participant: OTHER });
-        expect(isAllowedByLocalAllowlist(ctxFor(fromAllowed), '6281111111111')).toBe(true);
-        expect(isAllowedByLocalAllowlist(ctxFor(fromOther), '6281111111111')).toBe(false);
+        expect(isAllowedByLocalAllowlist(ctxFor(fromAllowed), '6281111111111')).toBe(false);
+        expect(isAllowedByLocalAllowlist(ctxFor(fromAllowed), '')).toBe(true); // gate off
     });
 
     test('button taps are judged the same way', () => {
