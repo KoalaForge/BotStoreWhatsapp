@@ -8,6 +8,7 @@ const { resolveVariantContext } = require('./showPesanan');
 const { buildSnapshot } = require('../utils/flashSaleCheckout');
 const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
+const { replyOrderScreen } = require('../utils/orderScreenReply');
 
 const MAX_NOTES_LENGTH = 300;
 
@@ -94,7 +95,9 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
         ...buildSnapshot(effectivePrice, flashSale)
     });
 
-    await ctx.reply(`${data}${menuText}`);
+    await replyOrderScreen(ctx, {
+        data, menuText, saldoEnabled, voucherCode: voucherDetails.voucherCode, buyerNotes
+    });
 }
 
 /**

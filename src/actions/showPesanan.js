@@ -17,6 +17,7 @@ const variantSearchService = require('../services/variantSearchService');
 const { formatNotFoundReply } = require('../utils/notFoundReply');
 const variantAccessGuard = require('../services/variantAccessGuard');
 const { buildSnapshot } = require('../utils/flashSaleCheckout');
+const { replyOrderScreen } = require('../utils/orderScreenReply');
 
 async function getRatingSummaries(params) {
     try {
@@ -240,14 +241,17 @@ async function prepareOrder(ctx, quantity = 1) {
 
     const banner = resolveBanner(settings);
 
-    return { data, menuText, variantCode: variantValue, productCode: product.code, banner };
+    return {
+        data, menuText, variantCode: variantValue, productCode: product.code, banner,
+        saldoEnabled, voucherCode, buyerNotes
+    };
 }
 
 async function showPesanan(ctx) {
     try {
         const result = await prepareOrder(ctx);
         if (!result) return;
-        return sendWithBanner(ctx, `${result.data}${result.menuText}`, result.banner);
+        return replyOrderScreen(ctx, result);
     } catch (err) {
         console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]:`, {
             userId: ctx.from,

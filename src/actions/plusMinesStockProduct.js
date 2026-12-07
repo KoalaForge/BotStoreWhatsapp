@@ -14,6 +14,7 @@ const moment = require('moment-timezone');
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 const { resolveBanner, sendWithBanner } = require('../utils/bannerResolver');
 const { buildSnapshot } = require('../utils/flashSaleCheckout');
+const { replyOrderScreen } = require('../utils/orderScreenReply');
 
 /**
  * Handle quantity change for an order in WhatsApp.
@@ -128,7 +129,7 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
         });
 
         const banner = resolveBanner(settings);
-        await sendWithBanner(ctx, `${data}${menuText}`, banner);
+        await replyOrderScreen(ctx, { data, menuText, saldoEnabled, voucherCode, buyerNotes, banner });
     } catch (err) {
         console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]:`, {
             userId: ctx.from,

@@ -9,6 +9,7 @@ const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 const { getMessageText } = require('../utils/messageContext');
+const { replyOrderScreen } = require('../utils/orderScreenReply');
 
 async function cancelPayBalance(ctx) {
     try {
@@ -78,7 +79,7 @@ async function cancelPayBalance(ctx) {
             orderMessage: data
         });
 
-        await ctx.reply(`${data}${menuText}`);
+        await replyOrderScreen(ctx, { data, menuText, saldoEnabled, voucherCode, buyerNotes });
 
     } catch (err) {
         console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]:`, {
