@@ -5,6 +5,7 @@ const botUserRepository = require('../../repositories/BotUserRepository');
 const botUserBalanceRepository = require('../../repositories/BotUserBalanceRepository');
 const stockRepository = require('../../repositories/StockRepository');
 const settingsService = require('../../services/settingsService');
+const flashSaleService = require('../../services/flashSaleService');
 const groupSettingsService = require('../../services/groupSettingsService');
 const { formatMoney } = require('../../database/models/money');
 const screenState = require('../../state/screenState');
@@ -221,6 +222,14 @@ const listProduct = async (ctx) => {
         } else {
             lines.push('_Ketik nomor produk (mis. `1`) untuk lihat semua varian._');
             lines.push('_Atau pakai pintasan langsung:_ `buy <kode> <jumlah>` _/_ `buynow <kode> <jumlah>`');
+
+            // Flash sale is browsed in DM only (choosing an item continues in the DM order flow).
+            // Failing to check must never break the product list.
+            const flashSaleActive = await flashSaleService.hasEligibleItems(ctx).catch(() => false);
+            if (flashSaleActive) {
+                lines.push('');
+                lines.push('🔥 *Flash Sale sedang berlangsung!* Ketik `flashsale` untuk melihat promonya.');
+            }
         }
 
         screenState.setScreen(jid, 'PRODUCT_LIST', {});
