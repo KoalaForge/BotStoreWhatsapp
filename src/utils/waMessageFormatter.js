@@ -3,6 +3,7 @@ const { formatMoney } = require('../database/models/money');
 const snkFormatter = require('./snkFormatter');
 const { parseOrderData } = require('./parser');
 const { htmlToWhatsApp } = require('./waFormatter');
+const { humanizeCountdownID } = require('./relativeTime');
 
 class MessageFormatter {
     formatRatingSummary(summary) {
@@ -425,6 +426,19 @@ class MessageFormatter {
     }
 
     /**
+     * Flash sale line(s) for order confirmation: struck-through original price,
+     * savings and countdown. Empty string when no flash sale applies.
+     * @private
+     */
+    _buildFlashSaleLine(flashSale) {
+        if (!flashSale) return '';
+        let line = `🔥 _Flash Sale: ~${formatMoney(parseInt(flashSale.originalPrice))}~ hemat ${flashSale.savingsPercentage}%_\n`;
+        const ends = humanizeCountdownID(flashSale.endsAt);
+        if (ends) line += `_⏳ Berakhir ${ends}_\n`;
+        return line;
+    }
+
+    /**
      * Build tier hint lines for order confirmation display
      * @private
      */
@@ -489,7 +503,8 @@ class MessageFormatter {
         isDiscountCapped = false,
         buyerNotes = null,
         tierHint = null,
-        ratingSummary = null
+        ratingSummary = null,
+        flashSale = null
     }) {
         const formattedPrice = formatMoney(parseInt(price));
         const formattedTotal = formatMoney(parseInt(totalPrice));
@@ -499,7 +514,11 @@ class MessageFormatter {
         message += `*${variantLabel}:* ${variantName}\n`;
         const ratingLine = this.formatRatingSummary(ratingSummary);
         if (ratingLine) message += `${ratingLine}\n`;
+        // Keep this "Harga: Rp N" line in its plain format — payment handlers
+        // still regex-parse it when no order snapshot is available.
         message += `*${priceLabel}:* ${formattedPrice}\n`;
+        const flashLine = this._buildFlashSaleLine(flashSale);
+        if (flashLine) message += flashLine;
         if (tierHint) {
             message += this._buildTierHintLines(tierHint);
         }

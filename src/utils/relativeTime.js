@@ -29,4 +29,34 @@ function humanizeRelativeID(date) {
     return `${Math.floor(hari / 365)} tahun lalu`;
 }
 
-module.exports = { humanizeRelativeID };
+/**
+ * Indonesian countdown to a FUTURE date, for flash sale end times.
+ * Returns null when input is missing/invalid.
+ *
+ *   <= 0     → "sudah berakhir"
+ *   < 1 min  → "kurang dari 1 menit"
+ *   < 1 hr   → "45 menit lagi"
+ *   < 1 day  → "3 jam lagi"
+ *   < 1 wk   → "2 hari lagi"
+ *   < 1 mth  → "3 minggu lagi"
+ *   else     → "2 bulan lagi"
+ */
+function humanizeCountdownID(date) {
+    if (!date) return null;
+    const target = new Date(date).getTime();
+    if (!Number.isFinite(target)) return null;
+    const diffSec = Math.floor((target - Date.now()) / 1000);
+
+    if (diffSec <= 0) return 'sudah berakhir';
+    if (diffSec < 60) return 'kurang dari 1 menit';
+    const min = Math.floor(diffSec / 60);
+    if (min < 60) return `${min} menit lagi`;
+    const jam = Math.floor(min / 60);
+    if (jam < 24) return `${jam} jam lagi`;
+    const hari = Math.floor(jam / 24);
+    if (hari < 7) return `${hari} hari lagi`;
+    if (hari < 30) return `${Math.floor(hari / 7)} minggu lagi`;
+    return `${Math.floor(hari / 30)} bulan lagi`;
+}
+
+module.exports = { humanizeRelativeID, humanizeCountdownID };

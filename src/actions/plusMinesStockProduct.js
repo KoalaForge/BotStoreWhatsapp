@@ -49,20 +49,20 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
         const isReseller = !!resellerOrder;
 
         // Compute effective price (tier-aware) — sequential for reseller (needs config fetch)
-        let effectivePrice, markupPerUnit, applicableTier, nextTier;
+        let effectivePrice, markupPerUnit, applicableTier, nextTier, flashSale = null;
         if (isReseller) {
             const freshConfig = await resellerVariantConfigRepository.findConfig(ctx, resellerOrder.resellerProductCode, resellerOrder.platformVariantCode);
             const config = freshConfig || { markup_type: resellerOrder.markup_type, markup_value: resellerOrder.markup_value, tier_overrides: {} };
-            const rolePrice = await ctx.pricingService.calculatePriceForQty(variant, ownerId, newQuantity);
-            applicableTier = ctx.pricingService.getApplicableTier(variant, newQuantity);
+            // role price -> markup/override -> reseller's own flash (cost-floored)
+            const unitPrice = await resellerService.resolveResellerUnitPrice(ctx, variant, config, ownerId, newQuantity);
+            ({ effectivePrice, markupPerUnit, applicableTier, flashSale } = unitPrice);
             nextTier = ctx.pricingService.getNextTier(variant, newQuantity);
-            const { price } = resellerService.applyResellerPricing(rolePrice, config, applicableTier?.min_qty ?? null);
-            effectivePrice = price;
-            markupPerUnit = effectivePrice - rolePrice;
             // Sync markupPerUnit in state so voucher cap stays consistent
             await resellerState.setResellerOrder(userId, { ...resellerOrder, markupPerUnit });
         } else {
-            effectivePrice = await ctx.pricingService.calculatePriceForQty(variant, ownerId, newQuantity);
+            const priceResult = await ctx.pricingService.calculatePriceWithFlash(ctx, variant, ownerId, newQuantity);
+            effectivePrice = priceResult.price;
+            flashSale = priceResult.flash;
             applicableTier = ctx.pricingService.getApplicableTier(variant, newQuantity);
             nextTier = ctx.pricingService.getNextTier(variant, newQuantity);
             markupPerUnit = 0;
@@ -112,7 +112,8 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
             subtotal: subtotal,
             isDiscountCapped: isCapped,
             buyerNotes: buyerNotes,
-            tierHint
+            tierHint,
+            flashSale
         });
 
         const { menuText, actionMap } = buildOrderMenuText({ saldoEnabled, voucherCode, buyerNotes });

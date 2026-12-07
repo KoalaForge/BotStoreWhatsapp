@@ -48,10 +48,10 @@ async function resolveVariantContext(ctx, variantValue, quantity = 1) {
     if (ownVariant) {
         // NORMAL product — parallel fetch: product info + stock count + price (independent)
         await resellerState.clearResellerOrder(ctx.from);
-        const [product, stockCount, effectivePrice] = await Promise.all([
+        const [product, stockCount, priceResult] = await Promise.all([
             productRepository.findByCode(ctx, ownVariant.code),
             stockRepository.countStock(ctx, variantValue),
-            ctx.pricingService.calculatePriceForQty(ownVariant, ownerId, quantity)
+            ctx.pricingService.calculatePriceWithFlash(ctx, ownVariant, ownerId, quantity)
         ]);
         const applicableTier = ctx.pricingService.getApplicableTier(ownVariant, quantity);
         const nextTier = ctx.pricingService.getNextTier(ownVariant, quantity);
@@ -59,7 +59,8 @@ async function resolveVariantContext(ctx, variantValue, quantity = 1) {
         return {
             variant: ownVariant,
             product,
-            effectivePrice,
+            effectivePrice: priceResult.price,
+            flashSale: priceResult.flash,
             stockCount,
             displayVariantName: ownVariant.name,
             isReseller: false,
@@ -79,15 +80,13 @@ async function resolveVariantContext(ctx, variantValue, quantity = 1) {
     const product = result.resellerProduct;
     const resellerConfig = result.config;
 
-    // Parallel fetch: role price + platform stock count (independent of each other)
-    const [rolePrice, stockCount] = await Promise.all([
-        ctx.pricingService.calculatePriceForQty(variant, ownerId, quantity),
+    // Parallel fetch: full reseller unit price (role -> markup -> own flash) + platform stock count
+    const [unitPrice, stockCount] = await Promise.all([
+        resellerService.resolveResellerUnitPrice(ctx, variant, resellerConfig, ownerId, quantity),
         stockRepository.countPlatformStock(variantValue)
     ]);
-    const applicableTier = ctx.pricingService.getApplicableTier(variant, quantity);
+    const { effectivePrice, markupPerUnit, applicableTier, flashSale } = unitPrice;
     const nextTier = ctx.pricingService.getNextTier(variant, quantity);
-    const { price: effectivePrice, isOverride } = resellerService.applyResellerPricing(rolePrice, resellerConfig, applicableTier?.min_qty ?? null);
-    const markupPerUnit = effectivePrice - rolePrice;
     const displayVariantName = resellerConfig.custom_name || variant.name;
 
     // Store reseller state for payment handlers (includes markupPerUnit for voucher cap)
@@ -105,6 +104,7 @@ async function resolveVariantContext(ctx, variantValue, quantity = 1) {
         variant,
         product,
         effectivePrice,
+        flashSale,
         stockCount,
         displayVariantName,
         isReseller: true,
@@ -131,7 +131,7 @@ async function prepareOrder(ctx, quantity = 1) {
         return null;
     }
 
-    const { variant, product, effectivePrice, stockCount, displayVariantName, isReseller, markupPerUnit, applicableTier, nextTier } = variantContext;
+    const { variant, product, effectivePrice, flashSale, stockCount, displayVariantName, isReseller, markupPerUnit, applicableTier, nextTier } = variantContext;
 
     if (!product) {
         const suggestions = await variantSearchService.findSimilar(ctx, variantValue, 5);
@@ -197,6 +197,7 @@ async function prepareOrder(ctx, quantity = 1) {
         isDiscountCapped: isCapped,
         buyerNotes,
         tierHint,
+        flashSale,
         ratingSummary: getMapValue(
             (ratingSummaries?.summaries ?? ratingSummaries)?.variants,
             ratingKey
@@ -288,3 +289,4 @@ async function previewStock(ctx, variantValue) {
 module.exports = showPesanan;
 module.exports.prepareOrder = prepareOrder;
 module.exports.previewStock = previewStock;
+module.exports.resolveVariantContext = resolveVariantContext;

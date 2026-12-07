@@ -34,8 +34,19 @@ async function handlePayWithBalance(ctx) {
             buyerNotesState.getAppliedNotes(userId)
         ]);
 
+        // Code-first lookup via screenState (same as payWithQris/confirmPayBalance):
+        // name-regex lookup collides across products and drops the flash price.
+        const screenEntry = screenState.getScreen(userId);
+
         // Resolve order context (works for both normal and reseller orders)
-        const orderCtx = await orderService.resolveOrderContext(ctx, { productName, variantName, resellerOrder, quantity: orderAmount });
+        const orderCtx = await orderService.resolveOrderContext(ctx, {
+            productName,
+            variantName,
+            productCode: screenEntry?.productCode || null,
+            variantCode: screenEntry?.variantCode || null,
+            resellerOrder,
+            quantity: orderAmount
+        });
         const { product, variant, effectivePrice, isReseller, markupPerUnit, displayVariantName } = orderCtx;
 
         // Per-variant access guard (ban + whitelist; both default off)
@@ -85,7 +96,8 @@ async function handlePayWithBalance(ctx) {
             voucherDiscount: voucherDiscount,
             subtotal: subtotal,
             isDiscountCapped: isCapped,
-            buyerNotes: buyerNotes
+            buyerNotes: buyerNotes,
+            flashSale: orderCtx.flashSale
         });
 
         // Store order message text in session for confirmPayBalance to parse
