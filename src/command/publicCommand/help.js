@@ -1,9 +1,10 @@
 const clc = require('cli-color');
 const moment = require('moment-timezone');
+const { buildHelpShortcuts } = require('../../utils/choiceScreens');
 
 const DM_HELP = `*Panduan Order Lengkap*
 
-Ada dua cara order — pilih yang paling cocok. Semua perintah cukup diketik di chat, tidak perlu tombol.
+Ada dua cara order — pilih yang paling cocok. Pakai tombol di menu, atau ketik perintahnya langsung.
 
 *1. Pintasan Cepat (Tercepat) ⚡*
 Kalau sudah tahu kode variant, langsung bayar tanpa pilih menu:
@@ -176,6 +177,10 @@ const helpCommand = async (ctx) => {
     try {
         const helpMessage = ctx.isGroup ? GROUP_HELP : DM_HELP;
         await ctx.reply(helpMessage);
+        // The guide is too long for a button body: send it whole, shortcuts after it.
+        if (!ctx.isGroup && await ctx.canUseInteractive?.()) {
+            await ctx.replyWithButtons('_Mau langsung mulai?_', buildHelpShortcuts(), { onFallback: async () => {} });
+        }
 
     } catch (err) {
         await ctx.reply('*Terjadi kesalahan saat memuat panduan.*');

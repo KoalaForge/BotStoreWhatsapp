@@ -120,6 +120,15 @@ function buildRatingMenu() {
     return { sections: [{ title: 'Beri Rating', rows }] };
 }
 
+/** Shortcuts shown under the help text. */
+function buildHelpShortcuts() {
+    return [
+        { id: 'menu:main', text: 'Lihat Produk' },
+        { id: 'menu:saldo', text: 'Saldo' },
+        { id: 'menu:riwayat', text: 'Riwayat' }
+    ];
+}
+
 function buildTopupMenu() {
     const rows = TOPUP_PRESETS.map(n => ({
         rowId: `topup:${n}`,
@@ -154,6 +163,7 @@ module.exports = {
     buildVariantMenu,
     buildOrderMenu,
     buildPayConfirmButtons,
+    buildHelpShortcuts,
     buildRatingMenu,
     buildHistoryTypeButtons,
     buildHistoryExportButtons,
