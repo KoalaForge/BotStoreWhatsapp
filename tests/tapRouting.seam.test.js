@@ -97,6 +97,21 @@ describe('tap → same handler as the typed number (seam)', () => {
         expect(screenState.getScreen(USER).screen).toBe('PAY_BALANCE_CONFIRM');
     });
 
+    test('product row opens that product by code (no dependence on list position)', async () => {
+        await receive(newRouter(), makeRaw.listTap('prod:CANVA-PRO'));
+        expect(actions.handleProductList).toHaveBeenCalledTimes(1);
+        expect(actions.handleProductList.mock.calls[0][0].callbackData).toBe('prod:CANVA-PRO');
+    });
+
+    test('variant row picks the same variant as typing its number', async () => {
+        screenState.setScreen(USER, 'VARIANT_SELECT', {
+            productCode: 'P1',
+            variantItems: [{ code: 'V-A' }, { code: 'V-B' }]
+        });
+        await receive(newRouter(), makeRaw.listTap('var:V-B'));
+        expect(actions.showPesanan.mock.calls[0][0].match).toEqual(['2', 'V-B']);
+    });
+
     test('menu taps behave like the typed keywords', async () => {
         await receive(newRouter(), makeRaw.listTap('menu:saldo'));
         expect(command.saldoCommand).toHaveBeenCalledTimes(1);

@@ -1,0 +1,134 @@
+'use strict';
+
+/**
+ * Pure builders for the interactive version of each screen: they turn screen
+ * data into list sections / buttons. Row ids are understood by
+ * callbackIds.resolveTap, so every tap maps to the typed input it replaces.
+ *
+ * No I/O here — the handlers fetch the data and call ctx.replyWithList /
+ * ctx.replyWithButtons with these shapes (plus the existing text as fallback).
+ */
+
+const { formatCurrency } = require('./waFormatter');
+const { flashPriceLabel } = require('./flashPriceLabel');
+const { buildOrderConfirmationButtons } = require('./orderMenuText');
+
+const ROWS_PER_SECTION = 10;
+const TOPUP_PRESETS = [10000, 25000, 50000, 100000];
+
+function chunk(rows, size = ROWS_PER_SECTION) {
+    const out = [];
+    for (let i = 0; i < rows.length; i += size) out.push(rows.slice(i, i + size));
+    return out;
+}
+
+/** Split rows into titled sections of at most ROWS_PER_SECTION rows. */
+function toSections(rows, title) {
+    const parts = chunk(rows);
+    return parts.map((part, i) => ({
+        title: parts.length > 1 ? `${title} ${i * ROWS_PER_SECTION + 1}-${i * ROWS_PER_SECTION + part.length}` : title,
+        rows: part
+    }));
+}
+
+/**
+ * Main menu: the catalog (one row per product) plus the shortcut menu.
+ * @param {{products: Array<{code, name, index, variants: Array<{price, stock}>}>, flashActive: boolean}} p
+ */
+function buildMainMenu({ products, flashActive }) {
+    const productRows = products.map(p => {
+        const prices = p.variants.map(v => v.price);
+        const stock = p.variants.reduce((sum, v) => sum + (v.stock || 0), 0);
+        return {
+            rowId: `prod:${p.code}`,
+            title: `${p.index}. ${p.name}`,
+            description: `Mulai ${formatCurrency(Math.min(...prices))} | 📦 Stok: ${stock}`
+        };
+    });
+
+    const menuRows = [
+        { rowId: 'menu:saldo', title: '💎 Saldo & Top Up', description: 'Cek saldo dan isi ulang' },
+        { rowId: 'menu:riwayat', title: '🧾 Riwayat Transaksi', description: 'Pembelian dan deposit' },
+        { rowId: 'menu:cara', title: '📖 Cara Order', description: 'Panduan lengkap' }
+    ];
+    if (flashActive) {
+        menuRows.unshift({ rowId: 'menu:flash', title: '🔥 Flash Sale', description: 'Promo yang sedang berjalan' });
+    }
+
+    return {
+        sections: [
+            ...(productRows.length ? toSections(productRows, 'Produk') : []),
+            { title: 'Menu', rows: menuRows }
+        ]
+    };
+}
+
+/** Variant picker for one product. Rows are tied to the stored variant list by code. */
+function buildVariantMenu(items) {
+    const rows = items.map((item, i) => ({
+        rowId: `var:${item.code}`,
+        title: `${i + 1}. ${item.name}`,
+        description: `${flashPriceLabel(item, formatCurrency)} | 📦 Stok: ${item.stock}`
+    }));
+    return {
+        sections: [
+            ...toSections(rows, 'Varian'),
+            { title: 'Navigasi', rows: [{ rowId: 'nav:back', title: '⬅️ Kembali', description: 'Ke daftar produk' }] }
+        ]
+    };
+}
+
+/** Order confirmation actions (same actions as the numbered menu, plus back). */
+function buildOrderMenu(opts = {}) {
+    const rows = buildOrderConfirmationButtons(opts).map(b => ({
+        rowId: b.id,
+        title: b.text,
+        description: ''
+    }));
+    return { sections: [{ title: 'Pesanan', rows }] };
+}
+
+function buildPayConfirmButtons() {
+    return [
+        { id: 'pay:confirm', text: 'Ya, Bayar' },
+        { id: 'pay:cancel', text: 'Batal' }
+    ];
+}
+
+function buildTopupMenu() {
+    const rows = TOPUP_PRESETS.map(n => ({
+        rowId: `topup:${n}`,
+        title: formatCurrency(n),
+        description: 'Top up saldo'
+    }));
+    rows.push({ rowId: 'topup:custom', title: 'Nominal lain', description: 'Ketik jumlah sendiri (min. Rp 5.000)' });
+    rows.push({ rowId: 'nav:back', title: '⬅️ Kembali', description: '' });
+    return { sections: [{ title: 'Nominal Top Up', rows }] };
+}
+
+/**
+ * One page of the flash sale screen.
+ * @param {{items: Array<{num, title, description}>, page: number, totalPages: number}} p
+ */
+function buildFlashMenu({ items, page, totalPages }) {
+    const rows = items.map(it => ({
+        rowId: `n:FLASH_SALE_LIST:${it.num}`,
+        title: `${it.num}. ${it.title}`,
+        description: it.description
+    }));
+    const nav = [];
+    if (page < totalPages) nav.push({ rowId: 'page:next', title: '➡️ Halaman berikutnya', description: `Halaman ${page + 1}/${totalPages}` });
+    if (page > 1) nav.push({ rowId: 'page:prev', title: '⬅️ Halaman sebelumnya', description: `Halaman ${page - 1}/${totalPages}` });
+    nav.push({ rowId: 'nav:back', title: '🏠 Kembali', description: '' });
+    return { sections: [{ title: 'Flash Sale', rows }, { title: 'Navigasi', rows: nav }] };
+}
+
+module.exports = {
+    TOPUP_PRESETS,
+    buildMainMenu,
+    buildVariantMenu,
+    buildOrderMenu,
+    buildPayConfirmButtons,
+    buildTopupMenu,
+    buildFlashMenu
+};

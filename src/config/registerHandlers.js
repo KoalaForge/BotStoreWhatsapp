@@ -33,8 +33,8 @@ function registerHandlers(router) {
         if (!ctx.isCallback) return next();
 
         const userId = ctx.from;
-        const screen = screenState.getScreen(userId)?.screen || null;
-        const resolved = resolveTap(ctx.callbackData, screen);
+        const state = screenState.getScreen(userId);
+        const resolved = resolveTap(ctx.callbackData, state?.screen || null, state);
 
         if (!resolved) return next(); // unknown id: router action matching / ignore
 
@@ -48,6 +48,9 @@ function registerHandlers(router) {
         ctx.rewriteAsText(resolved.text);
         return next();
     });
+
+    // Product row: open the product by code (position-independent).
+    router.action(/^prod:(.+)$/, actions.handleProductList);
 
     // ============================================
     // STATE-BASED INPUT INTERCEPTORS

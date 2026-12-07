@@ -49,10 +49,11 @@ function numberedPickId(screen, num) {
  *
  * @param {string|null} id - callbackData of the tap
  * @param {string|null} screen - user's current screen (null = product list)
+ * @param {Object} [state] - the user's screen state (needed for `var:` ids)
  * @returns {{ text: string } | { stale: true } | null}
  *   null = unknown id (caller should treat as unhandled)
  */
-function resolveTap(id, screen) {
+function resolveTap(id, screen, state = null) {
     if (!id || typeof id !== 'string') return null;
     const current = screen || 'PRODUCT_LIST';
 
@@ -61,6 +62,14 @@ function resolveTap(id, screen) {
     }
 
     let m;
+    // Variant row: tied to the stored list by code, so a tap on an old list
+    // (different product / list changed) is stale instead of picking a wrong row.
+    if ((m = id.match(/^var:(.+)$/))) {
+        if (current !== 'VARIANT_SELECT') return { stale: true };
+        const idx = (state?.variantItems || []).findIndex(v => v.code === m[1]);
+        return idx >= 0 ? { text: String(idx + 1) } : { stale: true };
+    }
+
     if ((m = id.match(/^n:([A-Z_]+):(\d+)$/))) {
         return m[1] === current ? { text: m[2] } : { stale: true };
     }
