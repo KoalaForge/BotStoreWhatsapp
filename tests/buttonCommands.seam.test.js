@@ -90,14 +90,18 @@ describe('.btntest (admin device test)', () => {
         requireAdmin.mockResolvedValue(true);
         const { sock } = await receive(newRouter(), makeRaw.text('.btntest'));
         const relayed = sock.sent.filter(s => s.via === 'relayMessage');
-        expect(relayed.length).toBeGreaterThanOrEqual(7);
+        expect(relayed.length).toBeGreaterThanOrEqual(9);
 
         const bodyOf = (m) => m.message.listMessage?.description
             || m.message.viewOnceMessage?.message.interactiveMessage.body.text
             || m.message.interactiveMessage?.body.text;
         const labels = relayed.map(r => (bodyOf(r) || '').match(/\[([A-Z]\d)\]/)?.[1]);
         expect(new Set(labels).size).toBe(relayed.length); // unique visible labels
-        expect(labels).toEqual(expect.arrayContaining(['A1', 'B1', 'C1']));
+        expect(labels).toEqual(expect.arrayContaining(['A1', 'A3', 'B1', 'C1']));
+
+        // A3 probes the row limit: 25 rows over 3 sections
+        const a3 = relayed.find(r => /\[A3\]/.test(r.message.listMessage?.description || ''));
+        expect(a3.message.listMessage.sections.flatMap(s => s.rows)).toHaveLength(25);
 
         // control variant without biz node exists, and the real ones have it
         expect(relayed.some(r => r.options.additionalNodes.length === 0)).toBe(true);

@@ -74,6 +74,14 @@ const sectionsFor = (v) => TEST_SECTIONS.map(s => ({
     rows: s.rows.map(r => ({ ...r, rowId: r.rowId.replace('{V}', v) }))
 }));
 
+const manyRows = (v) => [0, 1, 2].map(sec => ({
+    title: `Bagian ${sec + 1}`,
+    rows: Array.from({ length: sec === 2 ? 5 : 10 }, (_, i) => {
+        const n = sec * 10 + i + 1;
+        return { rowId: `btntest:${v}:row${n}`, title: `Baris ${n}`, description: 'Ketuk untuk memilih' };
+    })
+}));
+
 /** Every variant to check on devices. Labels are shown in the message body. */
 function buildTestVariants() {
     const intro = (label, what) => `[${label}] ${what}\nLaporkan: tampil? bisa diketuk?`;
@@ -88,6 +96,9 @@ function buildTestVariants() {
         { label: 'A2', built: im.buildClassicList({
             body: intro('A2', 'Daftar klasik TANPA node biz (kontrol)'),
             buttonText: 'Pilih Disini', sections: sectionsFor('A2'), biz: false }) },
+        { label: 'A3', built: im.buildClassicList({
+            body: intro('A3', 'Daftar klasik 25 baris (3 section): uji batas jumlah baris'),
+            buttonText: 'Pilih Disini', sections: manyRows('A3') }) },
         { label: 'B1', built: im.buildNativeList({
             body: intro('B1', 'Daftar native_flow + view-once + biz/bot'),
             buttonText: 'Pilih Disini', sections: sectionsFor('B1') }) },

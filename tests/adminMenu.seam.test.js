@@ -18,7 +18,10 @@ const adminPanelCommand = require('../src/command/privateCommand/adminPanel');
 const { resolveTap } = require('../src/utils/callbackIds');
 const { makeRaw, receive } = require('./helpers/harness');
 
-const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8');
+// Normalise EOL: git autocrlf may check the fixtures out with CRLF on Windows.
+const fixture = (name) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8').replace(/
+/g, '
+');
 
 function newRouter() {
     const router = new MessageRouter();
