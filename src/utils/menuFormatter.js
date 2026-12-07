@@ -1,4 +1,5 @@
 const { formatMoney } = require('../database/models/money');
+const { flashPriceLabel } = require('./flashPriceLabel');
 
 function renderWelcomeHeader(phoneNumber, companyName, greeting) {
     return [
@@ -49,7 +50,7 @@ function renderPintasanBlock(isGroup = false) {
 function renderVariantCard({ productIndex, productName, variant, soldCount, lastRestockText, ratingText = '' }) {
     const stockText = variant.stock > 0 ? String(variant.stock) : 'HABIS ❌';
     const body = [
-        `💵 | Harga     : ${formatMoney(variant.price)}`,
+        `💵 | Harga     : ${flashPriceLabel(variant, formatMoney)}`,
         `📦 | Stok      : ${stockText}`,
         `🔥 | Terjual   : ${soldCount}`
     ];
@@ -95,7 +96,7 @@ function renderCompactList(productsWithVariants, { mentionPhone = null } = {}) {
         const blockLines = [`📦 *#${idx} ${product.name.toUpperCase()}*`];
         for (const v of variants) {
             if (!firstReadyCode) firstReadyCode = v.code;
-            blockLines.push(`* ${v.name.toUpperCase()} │ ${formatMoney(v.price)}`);
+            blockLines.push(`* ${v.name.toUpperCase()} │ ${flashPriceLabel(v, formatMoney)}`);
             if (v.ratingText) blockLines.push(`    └ ${v.ratingText}`);
             blockLines.push(`    └ -Kode: \`${v.code}\``);
         }

@@ -5,6 +5,7 @@ const { buildVariantItems } = require('../utils/variantDisplayHelper');
 const { formatCurrency } = require('../utils/waFormatter');
 const screenState = require('../state/screenState');
 const messageFormatter = require('../utils/waMessageFormatter');
+const { flashPriceLabel } = require('../utils/flashPriceLabel');
 const settingsService = require('../services/settingsService');
 
 async function getRatingSummaries(params) {
@@ -90,7 +91,7 @@ async function handleProductVariantRefresh(ctx) {
 
     text += '\n';
     variantItems.forEach((item, i) => {
-        text += `*${i + 1}.* ${item.name} · ${formatCurrency(item.price)} · ${item.stock} stok\n`;
+        text += `*${i + 1}.* ${item.name} · ${flashPriceLabel(item, formatCurrency)} · ${item.stock} stok\n`;
         if (item.tierHint) {
             text += `   _📦 Grosir mulai ${item.tierHint.minQty} pcs · ${formatCurrency(item.tierHint.tierUnitPrice)}/pcs_\n`;
         }

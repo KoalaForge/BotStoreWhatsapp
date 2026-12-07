@@ -206,14 +206,26 @@ class ResellerService {
             Promise.all(tiersTasks)
         ]);
 
+        // The reseller's OWN flash campaign on the sell price, floored at cost
+        // (prices[i]) — same resolver as the order screen at quantity 1.
+        const markupPrices = activeConfigs.map((config, i) =>
+            this.calculateMarkup(prices[i], config.markup_type, config.markup_value));
+        const flashResults = await Promise.all(activeVariants.map((pv, i) =>
+            flashSaleService.applyToResellerPrice(context, pv, {
+                ownerId,
+                sellPrice: markupPrices[i],
+                costPrice: prices[i]
+            })));
+
         const displayList = [];
         for (let i = 0; i < activeConfigs.length; i++) {
             const config = activeConfigs[i];
             const pv = activeVariants[i];
-            const sellPrice = this.calculateMarkup(prices[i], config.markup_type, config.markup_value);
+            const flashed = flashResults[i];
             displayList.push({
                 displayName: config.custom_name || pv.name,
-                sellPrice,
+                sellPrice: flashed.price,
+                originalPrice: flashed.flash ? markupPrices[i] : null,
                 platformVariantCode: pv.codeVariant,
                 platformStockCount: stockMap.get(pv.codeVariant) || 0,
                 platformVariant: pv,

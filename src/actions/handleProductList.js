@@ -8,6 +8,7 @@ const screenState = require('../state/screenState');
 const { resolveFromCtx, sendWithBanner } = require('../utils/bannerResolver');
 const variantAccessGuard = require('../services/variantAccessGuard');
 const messageFormatter = require('../utils/waMessageFormatter');
+const { flashPriceLabel } = require('../utils/flashPriceLabel');
 const settingsService = require('../services/settingsService');
 
 async function getRatingSummaries(params) {
@@ -115,7 +116,7 @@ async function handleProductList(ctx) {
         // that don't render nativeFlow lists, plus context for the picker rows.
         text += '\n';
         variantItems.forEach((item, i) => {
-            text += `*${i + 1}.* ${item.name} · ${formatCurrency(item.price)} · ${item.stock} stok\n`;
+            text += `*${i + 1}.* ${item.name} · ${flashPriceLabel(item, formatCurrency)} · ${item.stock} stok\n`;
         });
 
         const userId = ctx.from;
