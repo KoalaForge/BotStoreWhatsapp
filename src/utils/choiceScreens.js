@@ -107,6 +107,19 @@ function buildHistoryExportButtons(kind) {
     return [{ id: `hist:${kind}-all`, text: 'Export semua' }];
 }
 
+const RATING_LABELS = { 5: 'Sangat baik', 4: 'Baik', 3: 'Cukup', 2: 'Buruk', 1: 'Sangat buruk' };
+
+/** Star rating as one list: 5..1 then skip. Tap ids are `rate:N` / `rate:skip`. */
+function buildRatingMenu() {
+    const rows = [5, 4, 3, 2, 1].map(n => ({
+        rowId: `rate:${n}`,
+        title: `${'⭐'.repeat(n)} ${n}`,
+        description: RATING_LABELS[n]
+    }));
+    rows.push({ rowId: 'rate:skip', title: 'Lewati', description: 'Tidak memberi rating' });
+    return { sections: [{ title: 'Beri Rating', rows }] };
+}
+
 function buildTopupMenu() {
     const rows = TOPUP_PRESETS.map(n => ({
         rowId: `topup:${n}`,
@@ -141,6 +154,7 @@ module.exports = {
     buildVariantMenu,
     buildOrderMenu,
     buildPayConfirmButtons,
+    buildRatingMenu,
     buildHistoryTypeButtons,
     buildHistoryExportButtons,
     buildTopupMenu,

@@ -6,6 +6,10 @@ const ratingApiService = require('./ratingApiService');
 const screenState = require('../state/screenState');
 const { stripPhone } = require('../utils/jidHelper');
 const settingsService = require('./settingsService');
+const { shouldUseButtons, getFormat } = require('../utils/buttonMode');
+const { buildList } = require('../utils/interactiveMessage');
+const { buildRatingMenu } = require('../utils/choiceScreens');
+const { sendGuarded } = require('../utils/sendGuarded');
 
 async function sendRatingPrompt(sock, jid, context, { transactionId, ratingUserId, productName, variantName }) {
     try {
@@ -45,10 +49,37 @@ async function sendRatingPrompt(sock, jid, context, { transactionId, ratingUserI
             `5 - Sangat baik\n\n` +
             replyInstructions;
 
-        const sent = await withRetry(async () => {
-            await sock.sendMessage(jid, { text: prompt });
-            return true;
-        });
+        // Button mode: the 1-5 choices become a native list (taps arrive as rate:N,
+        // translated to the same typed input). Only when the short reply is armed.
+        let sent = false;
+        if (canUseShortReply) {
+            try {
+                const pseudoCtx = { isGroup: false, from: userId, state: { botId }, repositoryContext: context };
+                if (await shouldUseButtons(pseudoCtx)) {
+                    const built = buildList(getFormat('list'), {
+                        body: `*Beri Rating Produk*
+
+*Produk:* ${productName}
+*Variasi:* ${variantName}
+
+` +
+                            '_Pilih nilai lewat tombol, atau balas 1-5. Ketik_ lewati _untuk melewati._',
+                        buttonText: 'Beri Rating',
+                        sections: buildRatingMenu().sections
+                    });
+                    await sendGuarded(sock, jid, null, {}, { maxRetries: 1, relay: built });
+                    sent = true;
+                }
+            } catch (err) {
+                console.error(`[rating] Interactive prompt failed for ${transactionId}, using text:`, err.message);
+            }
+        }
+        if (!sent) {
+            sent = await withRetry(async () => {
+                await sock.sendMessage(jid, { text: prompt });
+                return true;
+            });
+        }
         if (sent && canUseShortReply && !screenState.getScreen(userId)) {
             screenState.setScreen(userId, 'RATING_INPUT', { transactionId });
         }
@@ -243,5 +274,6 @@ async function deliverProductToCustomer(sock, jid, context, {
 }
 
 module.exports = {
-    deliverProductToCustomer
+    deliverProductToCustomer,
+    sendRatingPrompt
 };

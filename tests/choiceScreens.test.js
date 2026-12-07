@@ -148,3 +148,12 @@ describe('flash sale page', () => {
         expect(resolveTap('n:FLASH_SALE_LIST:2', 'FLASH_SALE_LIST')).toEqual({ text: '2' });
     });
 });
+
+describe('rating menu', () => {
+    test('five star rows (5 down to 1) plus skip, all resolvable on RATING_INPUT', () => {
+        const rows = allRows(cs.buildRatingMenu().sections);
+        expect(rows.map(r => r.rowId)).toEqual(['rate:5', 'rate:4', 'rate:3', 'rate:2', 'rate:1', 'rate:skip']);
+        expect(resolveTap('rate:5', 'RATING_INPUT')).toEqual({ text: '5' });
+        expect(resolveTap('rate:skip', 'RATING_INPUT')).toEqual({ text: 'lewati' });
+    });
+});
