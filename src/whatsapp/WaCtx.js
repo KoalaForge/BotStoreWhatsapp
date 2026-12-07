@@ -400,11 +400,14 @@ class WaCtx {
      */
     async _sendInteractive(built, charCount, options = {}) {
         await this._humanize(charCount, options);
-        return sendGuarded(this.sock, this.chat, null, {}, {
+        const sent = await sendGuarded(this.sock, this.chat, null, {}, {
             maxRetries: 1,
             debugKey: this._rawMessage?.key || null,
             relay: built
         });
+        const kind = built.message.listMessage ? 'list' : 'native_flow';
+        console.log(clc.cyan.bold('[ BUTTON ]') + ` sent ${kind} id=${built.messageId} to=${this.chat}`);
+        return sent;
     }
 
     /**

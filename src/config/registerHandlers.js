@@ -13,8 +13,8 @@ const { isFeatureEnabled } = require('../utils/featureFlags');
 const { resolveTap } = require('../utils/callbackIds');
 const { registerButtonActions } = require('../command/publicCommand/buttonCommands');
 
-// Top-up preset nominals mapped to number keys 1-4
-const TOPUP_PRESETS = [10000, 25000, 50000, 100000];
+// Top-up preset nominals mapped to number keys 1-4 (same list as the top-up buttons)
+const { TOPUP_PRESETS } = require('../utils/choiceScreens');
 
 /**
  * Registers all hears and action handlers on the WhatsApp message router.
@@ -36,6 +36,9 @@ function registerHandlers(router) {
         const userId = ctx.from;
         const state = screenState.getScreen(userId);
         const resolved = resolveTap(ctx.callbackData, state?.screen || null, state);
+
+        console.log(`[ BUTTON ] tap id=${ctx.callbackData} screen=${state?.screen || '-'} ` +
+            `from=${userId} -> ${resolved ? (resolved.stale ? 'stale' : `"${resolved.text}"`) : 'action'}`);
 
         if (!resolved) return next(); // unknown id: router action matching / ignore
 
