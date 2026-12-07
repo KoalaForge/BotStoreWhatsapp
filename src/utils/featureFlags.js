@@ -22,4 +22,23 @@ async function isFeatureEnabled(ctx, feature) {
     }
 }
 
-module.exports = { isFeatureEnabled };
+/**
+ * Strict opt-in check for flashSaleEnabled — undefined/missing is disabled.
+ *
+ * Fails closed (returns false) on any error. Unlike isFeatureEnabled's
+ * fail-open default, a transient settings-read failure must never let a bot
+ * whose owner disabled flash sale consume shared quota or apply a discount.
+ *
+ * @param {Object|null} ctx
+ * @returns {Promise<boolean>}
+ */
+async function isFlashSaleEnabled(ctx) {
+    try {
+        const settings = await settingsService.getSettings(ctx);
+        return settings?.flashSaleEnabled === true;
+    } catch {
+        return false;
+    }
+}
+
+module.exports = { isFeatureEnabled, isFlashSaleEnabled };

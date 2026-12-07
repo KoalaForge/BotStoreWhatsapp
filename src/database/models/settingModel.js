@@ -107,6 +107,12 @@ const settingSchema = new Schema({
         required: false,
         default: false
     },
+    // Strict opt-in: flash sale mutates quota counters shared with the web storefront
+    flashSaleEnabled: {
+        type: Boolean,
+        required: false,
+        default: false
+    },
 }, {
     timestamps: true
 });
