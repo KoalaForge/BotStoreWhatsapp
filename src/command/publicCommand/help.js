@@ -79,7 +79,10 @@ Lihat voucher tersedia: \`.vouchers\`
 · \`riwayat deposit\` — daftar top-up
 · Tambah \` semua\` untuk export full (contoh: \`riwayat pembelian semua\`)
 
-*8. Navigasi & Pembatalan*
+*8. Lapor Masalah*
+Ketik \`lapor\` untuk memilih transaksi yang bermasalah, atau \`lapor <ID transaksi>\`. Ketik \`laporan saya\` untuk melihat status laporan aktif. (Tersedia jika toko mengaktifkan fitur laporan.)
+
+*9. Navigasi & Pembatalan*
 · \`0\` atau \`kembali\` — mundur satu layar
 · \`menu\` — balik ke list produk dari mana saja
 · \`batal\` — batalkan transaksi yang sedang pending
@@ -138,6 +141,9 @@ Buka *Saldo & Top Up*, pilih nominal preset atau *Nominal lain* (Rp5.000 – Rp1
 
 *7. Riwayat Transaksi*
 Buka *Riwayat Transaksi*, pilih *Pembelian* atau *Deposit*, lalu *Export semua* untuk file lengkap.
+
+*8. Lapor Masalah*
+Ada kendala dengan pesanan? Buka *Lapor Masalah* di menu, pilih transaksinya, pilih kategori, tulis penjelasan singkat, lalu *Kirim Laporan*. Pantau statusnya di *Laporan Saya*. (Menu ini tampil jika toko mengaktifkan fitur laporan.)
 
 *FAQ*
 

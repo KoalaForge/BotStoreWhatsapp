@@ -35,6 +35,8 @@ const GLOBAL_TEXT = {
     'menu:flash': 'flash sale',
     'menu:cara': 'cara order',
     'menu:list': 'list produk',
+    'menu:lapor': 'lapor',
+    'menu:laporsaya': 'laporan saya',
     'hist:pembelian': 'riwayat pembelian',
     'hist:deposit': 'riwayat deposit',
     'hist:pembelian-all': 'riwayat pembelian semua',
@@ -98,8 +100,18 @@ function resolveTap(id, screen, state = null) {
         return current === 'SALDO_TOPUP' ? { text: '5' } : { stale: true };
     }
 
+    if (id === 'lapor:byid') {
+        return current === 'REPORT_PICK' ? { text: 'id' } : { stale: true };
+    }
+    if (id === 'lapor:send') {
+        return current === 'REPORT_CONFIRM' ? { text: '1' } : { stale: true };
+    }
+    if (id === 'lapor:cancel') {
+        return current.startsWith('REPORT_') ? { text: 'batal' } : { stale: true };
+    }
+
     if (id === 'page:next' || id === 'page:prev') {
-        if (current !== 'FLASH_SALE_LIST') return { stale: true };
+        if (current !== 'FLASH_SALE_LIST' && current !== 'REPORT_PICK') return { stale: true };
         return { text: id === 'page:next' ? 'n' : 'p' };
     }
 

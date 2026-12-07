@@ -71,6 +71,21 @@ describe('resolveTap — tap id + current screen → equivalent typed input', ()
         expect(resolveTap('qty:abc', 'QUANTITY_INPUT')).toBeNull();
     });
 
+    test('lapor taps: entry from anywhere, step actions only on their screen', () => {
+        expect(resolveTap('menu:lapor', null)).toEqual({ text: 'lapor' });
+        expect(resolveTap('menu:laporsaya', 'ORDER_CONFIRM')).toEqual({ text: 'laporan saya' });
+        expect(resolveTap('n:REPORT_PICK:2', 'REPORT_PICK')).toEqual({ text: '2' });
+        expect(resolveTap('n:REPORT_CATEGORY:1', 'REPORT_PICK')).toEqual({ stale: true });
+        expect(resolveTap('lapor:byid', 'REPORT_PICK')).toEqual({ text: 'id' });
+        expect(resolveTap('lapor:byid', 'ORDER_CONFIRM')).toEqual({ stale: true });
+        expect(resolveTap('lapor:send', 'REPORT_CONFIRM')).toEqual({ text: '1' });
+        expect(resolveTap('lapor:send', 'REPORT_PICK')).toEqual({ stale: true });
+        expect(resolveTap('lapor:cancel', 'REPORT_DESCRIPTION')).toEqual({ text: 'batal' });
+        expect(resolveTap('lapor:cancel', 'ORDER_CONFIRM')).toEqual({ stale: true });
+        expect(resolveTap('page:next', 'REPORT_PICK')).toEqual({ text: 'n' });
+        expect(resolveTap('page:prev', 'REPORT_PICK')).toEqual({ text: 'p' });
+    });
+
     test('unknown or empty ids are not translated', () => {
         expect(resolveTap('whatever:1', null)).toBeNull();
         expect(resolveTap('', null)).toBeNull();

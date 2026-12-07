@@ -187,3 +187,13 @@ describe('variant menu wholesale hint', () => {
         expect(rows[1].description).not.toContain('Grosir');
     });
 });
+
+describe('main menu lapor row', () => {
+    const p = [{ code: 'A', name: 'A', index: 1, variants: [{ price: 1, stock: 1 }] }];
+    test('only when laporan is enabled, and the tap resolves', () => {
+        const ids = (on) => allRows(cs.buildMainMenu({ products: p, flashActive: false, laporanEnabled: on }).sections).map(r => r.rowId);
+        expect(ids(false)).not.toContain('menu:lapor');
+        expect(ids(true)).toContain('menu:lapor');
+        expect(resolveTap('menu:lapor', null)).toEqual({ text: 'lapor' });
+    });
+});

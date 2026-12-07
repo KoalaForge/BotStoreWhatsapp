@@ -36,7 +36,7 @@ function toSections(rows, title) {
  * Main menu: the catalog (one row per product) plus the shortcut menu.
  * @param {{products: Array<{code, name, index, variants: Array<{price, stock}>}>, flashActive: boolean}} p
  */
-function buildMainMenu({ products, flashActive }) {
+function buildMainMenu({ products, flashActive, laporanEnabled = false }) {
     const productRows = products.map(p => {
         const prices = p.variants.map(v => v.price);
         const stock = p.variants.reduce((sum, v) => sum + (v.stock || 0), 0);
@@ -52,6 +52,9 @@ function buildMainMenu({ products, flashActive }) {
         { rowId: 'menu:riwayat', title: '🧾 Riwayat Transaksi', description: 'Pembelian dan deposit' },
         { rowId: 'menu:cara', title: '📖 Cara Order', description: 'Panduan lengkap' }
     ];
+    if (laporanEnabled) {
+        menuRows.push({ rowId: 'menu:lapor', title: '🛟 Lapor Masalah', description: 'Ada kendala dengan pesanan?' });
+    }
     if (flashActive) {
         menuRows.unshift({ rowId: 'menu:flash', title: '🔥 Flash Sale', description: 'Promo yang sedang berjalan' });
     }
@@ -143,6 +146,41 @@ function buildQuantityMenu() {
     return { sections: [{ title: 'Jumlah Pesanan', rows }] };
 }
 
+const REPORT_PAGE_SIZE = 8;
+
+/** Transaction picker for a report: one row per transaction + id entry, paging, my reports. */
+function buildReportPickMenu({ items, page, totalPages }) {
+    const rows = items.map((it, i) => ({
+        rowId: `n:REPORT_PICK:${i + 1}`,
+        title: `${i + 1}. ${it.product}`,
+        description: `${it.date} | ${it.price}`
+    }));
+    const nav = [{ rowId: 'lapor:byid', title: 'Masukkan ID transaksi', description: 'Cari dengan ID' }];
+    if (page > 0) nav.push({ rowId: 'page:prev', title: '⬅️ Sebelumnya', description: '' });
+    if (page + 1 < totalPages) nav.push({ rowId: 'page:next', title: 'Berikutnya ➡️', description: '' });
+    nav.push({ rowId: 'menu:laporsaya', title: 'Laporan Saya', description: 'Status laporan aktif' });
+    nav.push({ rowId: 'lapor:cancel', title: 'Batal', description: '' });
+    return { sections: [{ title: 'Transaksi', rows }, { title: 'Lainnya', rows: nav }] };
+}
+
+function buildReportCategoryMenu() {
+    const { CATEGORY_KEYS, getCategory } = require('./reportCategories');
+    const rows = CATEGORY_KEYS.map((k, i) => ({
+        rowId: `n:REPORT_CATEGORY:${i + 1}`,
+        title: getCategory(k).label,
+        description: ''
+    }));
+    rows.push({ rowId: 'lapor:cancel', title: 'Batal', description: '' });
+    return { sections: [{ title: 'Kategori masalah', rows }] };
+}
+
+function buildReportConfirmButtons() {
+    return [
+        { id: 'lapor:send', text: 'Kirim Laporan' },
+        { id: 'lapor:cancel', text: 'Batal' }
+    ];
+}
+
 function buildTopupMenu() {
     const rows = TOPUP_PRESETS.map(n => ({
         rowId: `topup:${n}`,
@@ -177,6 +215,10 @@ module.exports = {
     buildVariantMenu,
     buildOrderMenu,
     buildPayConfirmButtons,
+    buildReportPickMenu,
+    buildReportCategoryMenu,
+    buildReportConfirmButtons,
+    REPORT_PAGE_SIZE,
     buildQuantityMenu,
     buildHelpShortcuts,
     buildRatingMenu,

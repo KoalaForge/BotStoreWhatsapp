@@ -14,6 +14,7 @@ const { resolveBanner, sendWithBanner } = require('../../utils/bannerResolver');
 const { buildCSInline } = require('./cs');
 const { buildVariantItems } = require('../../utils/variantDisplayHelper');
 const { buildMainMenu } = require('../../utils/choiceScreens');
+const { isLaporanEnabled } = require('../../utils/featureFlags');
 const { getStockTerjualBatch } = require('../../utils/stockUtils');
 const { buildGreeting } = require('../../utils/greetingHelper');
 const { getCompanyName } = require('../../utils/getCompanyName');
@@ -241,6 +242,7 @@ const listProduct = async (ctx) => {
             // Show the flash sale entry whenever the feature is on; the screen itself
             // explains when nothing is running.
             const flashActive = await flashSaleService.isEnabled(ctx).catch(() => false);
+            const laporanEnabled = await isLaporanEnabled(ctx);
             const menuProducts = allProducts
                 .map((product, i) => ({
                     code: product.code,
@@ -266,7 +268,7 @@ const listProduct = async (ctx) => {
             await ctx.replyWithList(
                 intro,
                 'Pilih Disini',
-                buildMainMenu({ products: menuProducts, flashActive }).sections,
+                buildMainMenu({ products: menuProducts, flashActive, laporanEnabled }).sections,
                 {
                     onFallback: () => sendWithBanner(ctx, lines.join('\n'), banner, { mentions: [senderJid] })
                 }

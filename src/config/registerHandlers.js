@@ -12,6 +12,7 @@ const transactionService = require('../services/transactionService');
 const { isFeatureEnabled } = require('../utils/featureFlags');
 const { resolveTap } = require('../utils/callbackIds');
 const { registerButtonActions } = require('../command/publicCommand/buttonCommands');
+const lapor = require('../command/publicCommand/lapor');
 
 // Top-up preset nominals mapped to number keys 1-4 (same list as the top-up buttons)
 const { TOPUP_PRESETS, buildQuantityMenu } = require('../utils/choiceScreens');
@@ -70,6 +71,9 @@ function registerHandlers(router) {
         if (!text) return next();
 
         const userId = ctx.from;
+
+        // Lapor masalah steps (number, free text, batal) while a report screen is open
+        if (await lapor.handleReportInput(ctx)) return;
 
         // SNK state check (sync, O(1))
         if (snkState.isAwaitingTerms(userId) || snkState.isAwaitingWarranty(userId)) {
@@ -284,6 +288,16 @@ function registerHandlers(router) {
         }
         if (/^riwayat$/i.test(lower)) {
             await command.transactionHistory.showTransactionHistory(ctx);
+            return;
+        }
+
+        // Lapor masalah
+        if (/^laporan\s+saya$/i.test(lower) || /^lapor\s*saya$/i.test(lower)) {
+            await lapor.showMyReports(ctx);
+            return;
+        }
+        if (/^lapor(\s+\S+)?$/i.test(lower)) {
+            await lapor.startReportFlow(ctx);
             return;
         }
 

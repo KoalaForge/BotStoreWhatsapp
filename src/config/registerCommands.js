@@ -1,6 +1,7 @@
 const command = require('../command/exportCommand');
 const actions = require('../actions');
 const { registerButtonCommands } = require('../command/publicCommand/buttonCommands');
+const { registerLaporCommands } = require('../command/publicCommand/lapor');
 
 /**
  * Stub handler for commands not yet implemented.
@@ -49,6 +50,7 @@ function registerCommands(router) {
 
     // Button mode: per-user .mode, per-bot .togglebuttons, admin .btntest
     registerButtonCommands(router);
+    registerLaporCommands(router);
 
     // ============================================
     // PRODUCT MANAGEMENT COMMANDS
