@@ -12,6 +12,7 @@ const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 const { isFeatureEnabled } = require('../utils/featureFlags');
 const { getMessageText } = require('../utils/messageContext');
 const variantAccessGuard = require('../services/variantAccessGuard');
+const { buildSnapshot } = require('../utils/flashSaleCheckout');
 
 async function handlePayWithBalance(ctx) {
     try {
@@ -111,7 +112,9 @@ async function handlePayWithBalance(ctx) {
         // Set screen state for router (include order message for payment parsing)
         screenState.setScreen(userId, 'PAY_BALANCE_CONFIRM', {
             variantCode,
-            orderMessage: data
+            orderMessage: data,
+            // The confirm screen shows this price, so it becomes the new "shown" snapshot
+            ...buildSnapshot(effectivePrice, orderCtx.flashSale)
         });
 
         await ctx.reply(`${data}\n\n*1.* Ya, Bayar\n*2.* Batal\n\n_Ketik nomor untuk memilih_`);

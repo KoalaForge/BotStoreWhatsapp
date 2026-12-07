@@ -13,6 +13,7 @@ const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 const { resolveBanner, sendWithBanner } = require('../utils/bannerResolver');
+const { buildSnapshot } = require('../utils/flashSaleCheckout');
 
 /**
  * Handle quantity change for an order in WhatsApp.
@@ -122,7 +123,8 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
             variantCode,
             productCode: product?.code,
             actionMap,
-            orderMessage: data
+            orderMessage: data,
+            ...buildSnapshot(effectivePrice, flashSale)
         });
 
         const banner = resolveBanner(settings);

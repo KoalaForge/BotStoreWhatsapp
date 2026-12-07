@@ -16,6 +16,7 @@ const { resolveBanner, sendWithBanner } = require('../utils/bannerResolver');
 const variantSearchService = require('../services/variantSearchService');
 const { formatNotFoundReply } = require('../utils/notFoundReply');
 const variantAccessGuard = require('../services/variantAccessGuard');
+const { buildSnapshot } = require('../utils/flashSaleCheckout');
 
 async function getRatingSummaries(params) {
     try {
@@ -220,6 +221,9 @@ async function prepareOrder(ctx, quantity = 1) {
         productCode: product.code,
         actionMap,
         orderMessage: data,
+        // What the buyer was shown: payment handlers refuse to charge more than
+        // this flash price if the campaign ends before the buyer confirms.
+        ...buildSnapshot(effectivePrice, flashSale),
         // Carry group-origin metadata through the multi-step confirm flow so
         // confirmPayBalance can ack the origin group after delivery. screenState
         // merges on setScreen, so subsequent screen transitions preserve these.

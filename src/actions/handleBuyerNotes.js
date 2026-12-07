@@ -5,6 +5,7 @@ const { buildOrderMenuText } = require('../utils/orderMenuText');
 const messageFormatter = require('../utils/waMessageFormatter');
 const orderService = require('../services/orderService');
 const { resolveVariantContext } = require('./showPesanan');
+const { buildSnapshot } = require('../utils/flashSaleCheckout');
 const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
 
@@ -89,7 +90,8 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
         variantCode,
         productCode: product?.code,
         actionMap,
-        orderMessage: data
+        orderMessage: data,
+        ...buildSnapshot(effectivePrice, flashSale)
     });
 
     await ctx.reply(`${data}${menuText}`);
