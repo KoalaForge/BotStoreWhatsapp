@@ -5,6 +5,7 @@ const cancelOrder = require('./cancelOrder');
 const showAllProductVariant = require('./showAllProductVariant');
 const backToProductList = require('./backToProductList');
 const handleProductList = require('./handleProductList');
+const handleFlashSaleList = require('./handleFlashSaleList');
 const handleProductVariantRefresh = require('./handleProductVariantRefresh');
 const handleProductRating = require('./handleProductRating');
 
@@ -42,6 +43,7 @@ module.exports = {
     showAllProductVariant,
     backToProductList,
     handleProductList,
+handleFlashSaleList,
     handleProductVariantRefresh,
     handleProductRating,
     voucherActions,

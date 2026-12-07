@@ -35,6 +35,7 @@ function registerCommands(router) {
     router.command(['voucher', 'vouchers'], command.voucherCommand);
     router.command(['riwayat', 'history'], command.showTransactionHistory);
     router.command(['listproduk', 'listproduct', 'produk', 'list'], command.listProduct);
+    router.command('flashsale', command.flashSaleCommand);
     router.command('topup', command.topupCommand);
     router.command('buy', command.buyCommand);
     router.command('buynow', command.buyNowCommand);

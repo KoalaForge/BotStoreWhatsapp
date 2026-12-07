@@ -2,6 +2,7 @@
 const startCommand = require('./start');
 const helpCommand = require('./publicCommand/help');
 const listProduct = require('./publicCommand/listProduct');
+const flashSaleCommand = require('./publicCommand/flashSale');
 const stock = require('./publicCommand/stock');
 const saldoCommand = require('./publicCommand/saldo');
 const voucherCommand = require('./publicCommand/voucher');
@@ -236,6 +237,7 @@ module.exports = {
     toggleWelcome,
     toggleRating,
     toggleFlashSale,
+    flashSaleCommand,
     toggleWhitelist,
     listWhitelist,
     approveWhitelist,

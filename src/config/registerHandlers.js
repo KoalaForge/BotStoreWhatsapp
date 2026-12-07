@@ -188,6 +188,12 @@ function registerHandlers(router) {
             return;
         }
 
+        // --- Flash sale list: n / p / r page navigation ---
+        const flashState = screenState.getScreen(userId);
+        if (flashState?.screen === 'FLASH_SALE_LIST') {
+            if (await actions.handleFlashSaleList.handleFlashSaleNav(ctx, userId, lower, flashState)) return;
+        }
+
         // --- Number input: route based on current screen ---
         if (/^\d+$/.test(text)) {
             const handled = await handleNumberInput(ctx, userId, parseInt(text, 10), text);
@@ -263,6 +269,7 @@ function registerHandlers(router) {
 
         // Text shortcuts
         if (/^list\s*produk$/i.test(lower)) { await command.listProduct(ctx); return; }
+        if (/^flash\s*sale$/i.test(lower)) { await command.flashSaleCommand(ctx); return; }
         if (/^cara\s*order$/i.test(lower)) { await command.helpCommand(ctx); return; }
         if (/^saldo$/i.test(lower)) { await command.saldoCommand(ctx); return; }
 
@@ -336,6 +343,7 @@ async function handleBack(ctx, userId) {
             }
             break;
 
+        case 'FLASH_SALE_LIST':
         case 'SALDO_TOPUP':
             screenState.clear(userId);
             await actions.backToProductList(ctx);
@@ -373,6 +381,9 @@ async function handleNumberInput(ctx, userId, num, rawText) {
 
         case 'PAY_BALANCE_CONFIRM':
             return await handlePayBalanceConfirm(ctx, userId, num, state);
+
+        case 'FLASH_SALE_LIST':
+            return await actions.handleFlashSaleList.handleFlashSaleSelect(ctx, userId, num, state);
 
         case 'SALDO_TOPUP':
             return await handleSaldoTopup(ctx, userId, num, state);
