@@ -45,7 +45,8 @@ function candidateIds(ctx) {
         key.senderPn,
         key.participant,
         key.participantAlt,
-        key.participantPn
+        key.participantPn,
+        ctx.resolvedPn
     ].map(idPart).filter(Boolean);
 }
 

@@ -19,6 +19,7 @@ const isAdmin = async (id, ctx = null) => {
         key.senderLid,         // baileys v6.7+ — sender LID JID
         key.participantPn,     // baileys v6.7+ — group sender phone JID
         key.participantLid,    // baileys v6.7+ — group sender LID JID
+        ctx?.resolvedPn,       // phone looked up from lid mapping (WaCtx.resolveLidPn)
     ]
         .filter(Boolean)
         .map(v => String(v).trim())

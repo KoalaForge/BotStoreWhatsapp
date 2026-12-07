@@ -107,6 +107,7 @@ async function runSingleMode() {
     const handleMessage = async (sock, msg, botId) => {
         const ctx = new WaCtx(sock, msg, botId);
         // LOCAL_ALLOWLIST: when set, answer only those senders and ignore the rest.
+        await ctx.resolveLidPn();
         if (!isAllowedByLocalAllowlist(ctx)) {
             console.log(`[ LOCAL ] ignored (not in LOCAL_ALLOWLIST) from=${ctx.from} jid=${ctx.rawMessage?.key?.remoteJid || '-'}`);
             return;
@@ -406,6 +407,7 @@ async function runMultiMode() {
 
         const ctx = new WaCtx(sock, msg, botId);
         // LOCAL_ALLOWLIST: when set, answer only those senders and ignore the rest.
+        await ctx.resolveLidPn();
         if (!isAllowedByLocalAllowlist(ctx)) {
             console.log(`[ LOCAL ] ignored (not in LOCAL_ALLOWLIST) from=${ctx.from} jid=${ctx.rawMessage?.key?.remoteJid || '-'}`);
             return;

@@ -25,6 +25,8 @@ class WaCtx {
     constructor(sock, msg, botId = null) {
         this.sock = sock;
         this._rawMessage = msg;
+        this._resolvedPn = null;
+        this._pnLookedUp = false;
         this._botId = botId;
 
         // Extract message content
@@ -65,6 +67,31 @@ class WaCtx {
      *   when participant is `@lid`).
      * - Cloned-to-DM ctx: returns the override DM JID.
      */
+    /** Phone number resolved from a @lid DM sender (null if unknown). Identity only; never used as chat. */
+    get resolvedPn() {
+        return this._resolvedPn;
+    }
+
+    /**
+     * Look up the phone behind a @lid DM sender via Baileys' lid mapping.
+     * Safe: no mapping, no API or a throwing lookup leave resolvedPn null.
+     */
+    async resolveLidPn() {
+        if (this._pnLookedUp) return this._resolvedPn;
+        this._pnLookedUp = true;
+        const key = this._rawMessage?.key || {};
+        const jid = key.remoteJid;
+        if (!jid || !String(jid).endsWith('@lid') || key.remoteJidAlt || key.senderPn) return null;
+        try {
+            const pn = await this.sock?.signalRepository?.lidMapping?.getPNForLID?.(jid);
+            const digits = String(pn || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+            this._resolvedPn = digits || null;
+        } catch {
+            this._resolvedPn = null;
+        }
+        return this._resolvedPn;
+    }
+
     get jid() {
         if (this._chatOverride) return this._chatOverride;
         const key = this._rawMessage.key || {};
