@@ -10,6 +10,7 @@ const screenState = require('../state/screenState');
 const menuCooldownState = require('../state/menuCooldownState');
 const transactionService = require('../services/transactionService');
 const { isFeatureEnabled } = require('../utils/featureFlags');
+const { resolveTap } = require('../utils/callbackIds');
 
 // Top-up preset nominals mapped to number keys 1-4
 const TOPUP_PRESETS = [10000, 25000, 50000, 100000];
@@ -22,7 +23,34 @@ const TOPUP_PRESETS = [10000, 25000, 50000, 100000];
  */
 function registerHandlers(router) {
     // ============================================
-    // STATE-BASED INPUT INTERCEPTORS (MUST BE FIRST)
+    // TAP TRANSLATOR (button / list taps → typed input)
+    // ============================================
+    // A tap becomes the exact text the user would have typed, so taps and the
+    // old number/command flow share one handler path. A tap whose screen no
+    // longer matches (user moved on, or the 15-minute session expired) is
+    // answered with the fresh menu instead of running the wrong action.
+    router.use(async (ctx, next) => {
+        if (!ctx.isCallback) return next();
+
+        const userId = ctx.from;
+        const screen = screenState.getScreen(userId)?.screen || null;
+        const resolved = resolveTap(ctx.callbackData, screen);
+
+        if (!resolved) return next(); // unknown id: router action matching / ignore
+
+        if (resolved.stale) {
+            screenState.clear(userId);
+            await ctx.reply('_Menu ini sudah kedaluwarsa. Berikut menu terbaru._');
+            await actions.backToProductList(ctx);
+            return;
+        }
+
+        ctx.rewriteAsText(resolved.text);
+        return next();
+    });
+
+    // ============================================
+    // STATE-BASED INPUT INTERCEPTORS
     // ============================================
 
     router.use(async (ctx, next) => {
