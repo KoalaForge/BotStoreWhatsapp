@@ -402,6 +402,14 @@ class WaCtx {
         });
     }
 
+    /**
+     * Send a prebuilt interactive message as-is, bypassing the mode check.
+     * Used by the admin device-test command only.
+     */
+    async sendInteractiveRaw(built) {
+        return this._sendInteractive(built, 0, { _skipHumanize: true });
+    }
+
     /** Strip interactive-only options before handing the rest to reply(). @private */
     _textOptions(options = {}) {
         const { fallbackText, footer, title, actionButtons, ...rest } = options;

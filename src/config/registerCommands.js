@@ -1,5 +1,6 @@
 const command = require('../command/exportCommand');
 const actions = require('../actions');
+const { registerButtonCommands } = require('../command/publicCommand/buttonCommands');
 
 /**
  * Stub handler for commands not yet implemented.
@@ -45,6 +46,9 @@ function registerCommands(router) {
     router.command('kick', command.kickCommand);
     router.command(['tagall', 'tag'], command.tagAllCommand);
     router.command(['hidetag', 'htag'], command.hideTagCommand);
+
+    // Button mode: per-user .mode, per-bot .togglebuttons, admin .btntest
+    registerButtonCommands(router);
 
     // ============================================
     // PRODUCT MANAGEMENT COMMANDS

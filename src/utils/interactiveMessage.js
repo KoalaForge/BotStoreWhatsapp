@@ -65,7 +65,7 @@ const nativeFlowNodes = () => ([
 ]);
 
 /** ListMessage (classic) — single-select picker with a button label. */
-function buildClassicList({ body, footer, title, buttonText, sections }) {
+function buildClassicList({ body, footer, title, buttonText, sections, biz = true }) {
     const norm = normalizeSections(sections);
     return {
         messageId: newMessageId(),
@@ -90,31 +90,34 @@ function buildClassicList({ body, footer, title, buttonText, sections }) {
     };
 }
 
-function wrapNativeFlow({ body, footer, title, buttons }) {
+/**
+ * @param {Object} spec
+ * @param {boolean} [spec.viewOnce=true] - wrap in viewOnceMessage (without it
+ *   some clients render grayed-out buttons, per community reports)
+ * @param {boolean} [spec.biz=true] - attach the biz/bot stanza nodes
+ */
+function wrapNativeFlow({ body, footer, title, buttons, viewOnce = true, biz = true }) {
+    const inner = {
+        messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+        interactiveMessage: {
+            header: title ? { title, hasMediaAttachment: false } : undefined,
+            body: { text: body },
+            footer: footer ? { text: footer } : undefined,
+            nativeFlowMessage: { buttons, messageParamsJson: '', messageVersion: 1 }
+        }
+    };
     return {
         messageId: newMessageId(),
-        message: {
-            viewOnceMessage: {
-                message: {
-                    messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
-                    interactiveMessage: {
-                        header: title ? { title, hasMediaAttachment: false } : undefined,
-                        body: { text: body },
-                        footer: footer ? { text: footer } : undefined,
-                        nativeFlowMessage: { buttons, messageParamsJson: '', messageVersion: 1 }
-                    }
-                }
-            }
-        },
-        additionalNodes: nativeFlowNodes()
+        message: viewOnce ? { viewOnceMessage: { message: inner } } : inner,
+        additionalNodes: biz ? nativeFlowNodes() : []
     };
 }
 
 /** nativeFlow single_select list. */
-function buildNativeList({ body, footer, title, buttonText, sections }) {
+function buildNativeList({ body, footer, title, buttonText, sections, viewOnce, biz }) {
     const norm = normalizeSections(sections);
     return wrapNativeFlow({
-        body, footer, title,
+        body, footer, title, viewOnce, biz,
         buttons: [{
             name: 'single_select',
             buttonParamsJson: JSON.stringify({
@@ -129,16 +132,27 @@ function buildNativeList({ body, footer, title, buttonText, sections }) {
 }
 
 /** nativeFlow quick_reply buttons (max 3). */
-function buildQuickReply({ body, footer, title, buttons }) {
+function buildQuickReply({ body, footer, title, buttons, viewOnce, biz }) {
     if (!Array.isArray(buttons) || buttons.length === 0 || buttons.length > MAX_QUICK_REPLY) {
         throw new RangeError(`quick reply needs 1-${MAX_QUICK_REPLY} buttons`);
     }
     return wrapNativeFlow({
-        body, footer, title,
+        body, footer, title, viewOnce, biz,
         buttons: buttons.map(b => ({
             name: 'quick_reply',
             buttonParamsJson: JSON.stringify({ display_text: clip(b.text, 20), id: String(b.id) })
         }))
+    });
+}
+
+/** nativeFlow cta_copy button (copies `copyCode` to the clipboard). */
+function buildCtaCopy({ body, footer, title, text, copyCode, viewOnce, biz }) {
+    return wrapNativeFlow({
+        body, footer, title, viewOnce, biz,
+        buttons: [{
+            name: 'cta_copy',
+            buttonParamsJson: JSON.stringify({ display_text: clip(text, 20), copy_code: String(copyCode) })
+        }]
     });
 }
 
@@ -168,6 +182,7 @@ module.exports = {
     buildClassicList,
     buildNativeList,
     buildQuickReply,
+    buildCtaCopy,
     buildList,
     renderListAsText,
     renderButtonsAsText
