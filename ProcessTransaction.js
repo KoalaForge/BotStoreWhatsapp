@@ -1,4 +1,5 @@
 const clc = require('cli-color')
+const { deleteQrisMessage } = require('./src/utils/deleteQrisMessage');
 const moment = require('moment-timezone')
 const { withRetry } = require('./src/utils/waRetry')
 const { filterTransactionsByAllowlist } = require('./src/utils/localAllowlist')
@@ -33,20 +34,8 @@ const { deliverTransaction } = require('./src/services/waTransactionDeliveryServ
 async function handleExpiredTransaction(sock, context, transaction, givenTimeString) {
     console.log(clc.green.bold("[ INFO ]") + ` [${moment().format('HH:mm:ss')}]:` + clc.blueBright(` Transaksi ${transaction.transactionId} telah kadaluarsa }`));
 
-    try {
-        // Delete the QRIS message via WhatsApp
-        if (transaction.messageId) {
-            await withRetry(() => sock.sendMessage(transaction.chatId, {
-                delete: {
-                    remoteJid: transaction.chatId,
-                    id: transaction.messageId,
-                    fromMe: true
-                }
-            }));
-        }
-    } catch (err) {
-        console.log(clc.red.bold("[ ERROR ]") + ` [${moment().format('HH:mm:ss')}]:` + clc.blueBright(` Gagal menghapus pesan transaksi ${transaction.transactionId}: ${err.message}`));
-    }
+    // Delete the QRIS message via WhatsApp (never throws)
+    await deleteQrisMessage(sock, transaction);
 
     try {
         // Owner top-up: ownerId is null in DB, use unscoped expire

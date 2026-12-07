@@ -10,6 +10,7 @@
  */
 
 const clc = require('cli-color');
+const { deleteQrisMessage } = require('../utils/deleteQrisMessage');
 const moment = require('moment-timezone');
 const { formatMoney } = require('../database/models/money');
 const { withRetry } = require('../utils/waRetry');
@@ -495,21 +496,8 @@ async function deliverTransaction(sock, transaction, paymentTimeString) {
     const transactionType = transaction.transaction_type || 'product';
     const isOwnerTopUp = !modeService.isSingleMode() && transactionType === 'topup' && transaction.ownerId === null;
 
-    // Delete the QRIS message
-    try {
-        if (transaction.messageId) {
-            await withRetry(() => sock.sendMessage(transaction.chatId, {
-                delete: {
-                    remoteJid: transaction.chatId,
-                    id: transaction.messageId,
-                    fromMe: true
-                }
-            }));
-        }
-    } catch (err) {
-        // Message might already be deleted — non-fatal
-        console.warn(clc.yellow.bold("[ WARN ]") + ` [${moment().format('HH:mm:ss')}]:` + clc.blueBright(` Could not delete QRIS message for ${transaction.transactionId}: ${err.message}`));
-    }
+    // Delete the QRIS message (never throws; it may already be gone)
+    await deleteQrisMessage(sock, transaction);
 
     if (isOwnerTopUp) {
         await handleOwnerTopUpDelivery(sock, context, transaction, paymentTimeString);

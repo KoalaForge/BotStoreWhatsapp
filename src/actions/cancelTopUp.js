@@ -1,5 +1,6 @@
 const transactionService = require("../services/transactionService");
 const moment = require('moment-timezone');
+const { deleteQrisMessage } = require('../utils/deleteQrisMessage');
 const { replyMaybeButtons } = require('../utils/replyMaybeButtons');
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 
@@ -9,6 +10,8 @@ async function cancelTopUp(ctx) {
         const getTransaction = await transactionService.getPendingTransaction(ctx, ctx.from, 'topup');
 
         if (getTransaction) {
+            // The QR bubble must not outlive the payment it belongs to.
+            await deleteQrisMessage(ctx.sock, getTransaction);
             await transactionService.cancelTransaction(ctx, getTransaction);
         }
 
