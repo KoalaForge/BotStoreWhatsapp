@@ -2,6 +2,7 @@ const resellerVariantConfigRepository = require('../repositories/ResellerVariant
 const productVariantRepository = require('../repositories/ProductVariantRepository');
 const productRepository = require('../repositories/ProductRepository');
 const stockRepository = require('../repositories/StockRepository');
+const flashSaleService = require('./flashSaleService');
 
 /**
  * Reseller Service
@@ -90,6 +91,44 @@ class ResellerService {
         return {
             price: this.calculateMarkup(platformLayer1Price, config.markup_type, config.markup_value),
             isOverride: false
+        };
+    }
+
+    /**
+     * Full unit price of a resold platform variant for one quantity:
+     * role price (cost) -> reseller markup/override (sell) -> the reseller's OWN
+     * flash campaign, floored at cost. Single source of truth so no call site
+     * can forget the flash step.
+     *
+     * @param {Object} ctx - WaCtx (needs pricingService; repositoryContext optional)
+     * @param {Object} platformVariant - Platform ProductVariant document
+     * @param {Object} config - ResellerVariantConfig (or equivalent markup/tier_overrides shape)
+     * @param {string|null} ownerId - The reseller (bot owner)
+     * @param {number} quantity
+     * @returns {Promise<{effectivePrice:number, rolePrice:number, markupPerUnit:number,
+     *   isOverride:boolean, applicableTier:Object|null, flashSale:Object|null}>}
+     */
+    async resolveResellerUnitPrice(ctx, platformVariant, config, ownerId, quantity) {
+        const pricingService = ctx.pricingService;
+        const applicableTier = pricingService.getApplicableTier(platformVariant, quantity);
+        const rolePrice = await pricingService.calculatePriceForQty(platformVariant, ownerId, quantity);
+        const { price: sellPrice, isOverride } = this.applyResellerPricing(rolePrice, config, applicableTier?.min_qty ?? null);
+
+        // Only the sell price is discounted; rolePrice stays the cost floor, so
+        // markupPerUnit shrinks but the platform's revenue is untouched.
+        const { price: effectivePrice, flash: flashSale } = await flashSaleService.applyToResellerPrice(ctx, platformVariant, {
+            ownerId,
+            sellPrice,
+            costPrice: rolePrice
+        });
+
+        return {
+            effectivePrice,
+            rolePrice,
+            markupPerUnit: effectivePrice - rolePrice,
+            isOverride,
+            applicableTier,
+            flashSale
         };
     }
 

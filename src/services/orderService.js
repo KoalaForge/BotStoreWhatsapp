@@ -29,13 +29,15 @@ class OrderService {
             const result = (productCode && variantCode)
                 ? await this.getProductAndVariantByCode(ctx, productCode, variantCode)
                 : await this.getProductAndVariant(ctx, productName, variantName);
-            const effectivePrice = await ctx.pricingService.calculatePriceForQty(result.variant, ownerId, quantity);
+            const { price: effectivePrice, flash: flashSale } =
+                await ctx.pricingService.calculatePriceWithFlash(ctx, result.variant, ownerId, quantity);
             const applicableTier = ctx.pricingService.getApplicableTier(result.variant, quantity);
             const nextTier = ctx.pricingService.getNextTier(result.variant, quantity);
             return {
                 product: result.product,
                 variant: result.variant,
                 effectivePrice,
+                flashSale,
                 isReseller: false,
                 markupPerUnit: 0,
                 displayVariantName: result.variant.name,
@@ -57,17 +59,18 @@ class OrderService {
         const freshConfig = await resellerVariantConfigRepository.findConfig(ctx, resellerOrder.resellerProductCode, resellerOrder.platformVariantCode);
         const config = freshConfig || { markup_type: resellerOrder.markup_type, markup_value: resellerOrder.markup_value, tier_overrides: {} };
 
-        const applicableTier = ctx.pricingService.getApplicableTier(platformVariant, quantity);
         const nextTier = ctx.pricingService.getNextTier(platformVariant, quantity);
-        const rolePrice = await ctx.pricingService.calculatePriceForQty(platformVariant, ownerId, quantity);
-        const { price: effectivePrice, isOverride } = resellerService.applyResellerPricing(rolePrice, config, applicableTier?.min_qty ?? null);
+        const {
+            effectivePrice, markupPerUnit, isOverride, applicableTier, flashSale
+        } = await resellerService.resolveResellerUnitPrice(ctx, platformVariant, config, ownerId, quantity);
 
         return {
             product: resellerProduct,
             variant: platformVariant,
             effectivePrice,
+            flashSale,
             isReseller: true,
-            markupPerUnit: effectivePrice - rolePrice,
+            markupPerUnit,
             displayVariantName: resellerOrder.displayName,
             applicableTier,
             nextTier,

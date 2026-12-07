@@ -1,6 +1,7 @@
 const roleService = require('./roleService');
 const modeService = require('./modeService');
 const PriceType = require('../enums/PriceType');
+const flashSaleService = require('./flashSaleService');
 
 /**
  * Pricing Service
@@ -199,6 +200,33 @@ class PricingService {
 
         const role = await roleService.getUserRole(ownerId);
         return this.calculatePriceForRole({ ...variant, price: basePrice }, role);
+    }
+
+    /**
+     * Qty-aware price, with an active flash sale applied on top when it beats
+     * the normal price. Flash never stacks with tier/role: it is min(normal, flash).
+     *
+     * ONLY for the owner's own / platform variants. Do NOT call it for a resold
+     * platform variant: calculatePriceForQty is that reseller's COST basis, so
+     * letting a flash price replace it would erase the reseller's markup and
+     * show the buyer flash+markup instead of the intended flash price. Reseller
+     * call sites use resellerService.resolveResellerUnitPrice instead.
+     *
+     * @param {Object|null} ctx - WaCtx (per-request memo for flash lookups; optional)
+     * @param {Object} variant - ProductVariant document
+     * @param {string|null} ownerId - Bot owner's id (null in SINGLE mode)
+     * @param {number} quantity
+     * @returns {Promise<{price: number, flash: Object|null}>}
+     */
+    async calculatePriceWithFlash(ctx, variant, ownerId, quantity) {
+        const normalPrice = await this.calculatePriceForQty(variant, ownerId, quantity);
+        const flash = await flashSaleService.resolveForVariant(ctx, variant, { ownerId });
+
+        if (!flash || flash.unitPrice >= normalPrice) {
+            return { price: normalPrice, flash: null };
+        }
+
+        return { price: flash.unitPrice, flash };
     }
 
     /**
