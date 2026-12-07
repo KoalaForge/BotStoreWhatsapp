@@ -1,5 +1,6 @@
 const transactionService = require("../services/transactionService");
 const moment = require('moment-timezone');
+const { replyMaybeButtons } = require('../utils/replyMaybeButtons');
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 
 async function cancelTopUp(ctx) {
@@ -11,7 +12,10 @@ async function cancelTopUp(ctx) {
             await transactionService.cancelTransaction(ctx, getTransaction);
         }
 
-        await ctx.reply('Top-Up berhasil dibatalkan.');
+        await replyMaybeButtons(ctx, 'Top-Up berhasil dibatalkan.', [
+            { id: 'menu:saldo', text: 'Top Up Lagi' },
+            { id: 'menu:main', text: 'Lihat Produk' }
+        ]);
 
     } catch (err) {
         console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]:`, {

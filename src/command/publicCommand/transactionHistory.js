@@ -4,19 +4,8 @@ const productRepository = require('../../repositories/ProductRepository');
 const resellerService = require('../../services/resellerService');
 const moment = require('moment-timezone');
 const { buildHistoryTypeButtons, buildHistoryExportButtons } = require('../../utils/choiceScreens');
+const { replyMaybeButtons } = require('../../utils/replyMaybeButtons');
 
-/** Send text with buttons in button mode; the plain text otherwise (or on failure). */
-async function replyMaybeButtons(ctx, text, buttons) {
-    if (await ctx.canUseInteractive?.()) {
-        // A button body is capped (~1000 chars): send a long list whole, buttons after it.
-        if (text.length > 900) {
-            await ctx.reply(text);
-            return ctx.replyWithButtons('_Pilih tindakan:_', buttons, { onFallback: () => {} });
-        }
-        return ctx.replyWithButtons(text, buttons, { onFallback: () => ctx.reply(text) });
-    }
-    return ctx.reply(text);
-}
 
 /**
  * Resolve product name from variant code (handles both normal and reseller).

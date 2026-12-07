@@ -8,6 +8,7 @@
 const voucherState = require('../state/voucherState');
 const orderService = require('../services/orderService');
 const moment = require('moment-timezone');
+const { replyMaybeButtons } = require('../utils/replyMaybeButtons');
 
 /**
  * Handle when user wants to apply a voucher.
@@ -35,11 +36,13 @@ async function handleApplyVoucherRequest(ctx, variantCode, orderAmount) {
         });
 
         // Ask user to enter voucher code
-        await ctx.reply(
+        await replyMaybeButtons(
+            ctx,
             '*Masukkan Kode Voucher*\n\n' +
             'Ketik kode voucher yang ingin Anda gunakan.\n\n' +
             'Contoh: `SUMMER2024`\n\n' +
-            '_Ketik `batal` untuk membatalkan_'
+            '_Ketik `batal` untuk membatalkan_',
+            [{ id: 'nav:cancel', text: 'Batal' }]
         );
 
         console.log(`User ${userId} requested voucher application`);

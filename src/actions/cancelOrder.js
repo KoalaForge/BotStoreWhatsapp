@@ -1,5 +1,6 @@
 const transactionService = require("../services/transactionService");
 const moment = require('moment-timezone');
+const { replyMaybeButtons } = require('../utils/replyMaybeButtons');
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 
 async function cancelOrder(ctx) {
@@ -11,7 +12,10 @@ async function cancelOrder(ctx) {
             await transactionService.cancelTransaction(ctx, getTransaction);
         }
 
-        await ctx.reply('Pesanan berhasil dibatalkan.');
+        await replyMaybeButtons(ctx, 'Pesanan berhasil dibatalkan.', [
+            { id: 'menu:main', text: 'Lihat Produk' },
+            { id: 'menu:saldo', text: 'Saldo' }
+        ]);
 
     } catch (err) {
         console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]:`, {
