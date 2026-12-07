@@ -34,7 +34,7 @@ const showTransactionHistory = async (ctx) => {
         const message = '*Riwayat Transaksi*\n\n_Pilih jenis riwayat:_\n\nKetik *riwayat pembelian* atau *riwayat deposit*';
         if (await ctx.canUseInteractive?.()) {
             await ctx.replyWithButtons(
-                '*Riwayat Transaksi*\n\n_Pilih jenis riwayat, atau ketik_ riwayat pembelian / riwayat deposit',
+                '*Riwayat Transaksi*\n\n_Pilih jenis riwayat lewat tombol di bawah._',
                 buildHistoryTypeButtons(),
                 { onFallback: () => ctx.reply(message) }
             );

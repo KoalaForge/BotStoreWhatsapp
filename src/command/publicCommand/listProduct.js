@@ -238,7 +238,9 @@ const listProduct = async (ctx) => {
         // Button mode (DM): welcome + saldo as the body, catalog and shortcuts as
         // list rows. Failure falls back to the exact text screen below.
         const sendInteractiveMenu = async () => {
-            const flashActive = await flashSaleService.hasEligibleItems(ctx).catch(() => false);
+            // Show the flash sale entry whenever the feature is on; the screen itself
+            // explains when nothing is running.
+            const flashActive = await flashSaleService.isEnabled(ctx).catch(() => false);
             const menuProducts = allProducts
                 .map((product, i) => ({
                     code: product.code,
@@ -257,7 +259,7 @@ const listProduct = async (ctx) => {
                 ...(csLine ? [`🛟 *CS*    : ${csLine.replace(/^\*CS:\*\s*/, '')}`] : []),
                 ...(flashActive ? ['', '🔥 *Flash Sale sedang berlangsung!*'] : []),
                 '',
-                '_Pilih produk lewat tombol di bawah. Atau ketik_ buy <kode> <jumlah> _/_ buynow <kode> <jumlah>'
+                '_Pilih produk atau menu lewat tombol di bawah._'
             ].join('\n');
 
             screenState.setScreen(jid, 'PRODUCT_LIST', {});

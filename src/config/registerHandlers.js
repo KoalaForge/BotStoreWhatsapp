@@ -501,7 +501,7 @@ async function handleOrderConfirm(ctx, userId, num, state) {
                 const qtyText = '*Masukkan Jumlah Pesanan*\n\nKetik angka jumlah yang diinginkan.\n_Contoh: 3_\n\nKetik `0` untuk kembali.';
                 if (await ctx.canUseInteractive?.()) {
                     await ctx.replyWithList(
-                        '*Masukkan Jumlah Pesanan*\n\n_Pilih jumlah, atau ketik angkanya sendiri (mis. 3)._',
+                        '*Masukkan Jumlah Pesanan*\n\n_Pilih jumlah pesanan lewat tombol di bawah._',
                         'Pilih Jumlah',
                         buildQuantityMenu().sections,
                         { onFallback: () => ctx.reply(qtyText) }

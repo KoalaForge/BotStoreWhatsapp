@@ -37,7 +37,7 @@ async function handleFlashSaleList(ctx, page = 1) {
 
         if (await ctx.canUseInteractive?.()) {
             await ctx.replyWithList(
-                '🔥 *FLASH SALE*\n\n_Pilih promo lewat tombol, atau ketik nomornya. Navigasi: n / p / r / 0._',
+                '🔥 *FLASH SALE*\n\n_Pilih promo lewat tombol di bawah._',
                 'Pilih Promo',
                 buildFlashMenu({ items: payload.items, page: payload.page, totalPages: payload.totalPages }).sections,
                 { onFallback: () => ctx.reply(payload.text) }

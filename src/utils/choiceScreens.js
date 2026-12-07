@@ -56,9 +56,11 @@ function buildMainMenu({ products, flashActive }) {
     }
 
     return {
+        // Menu first: if a client caps the number of rows, the products are what
+        // gets cut, never flash sale / saldo / riwayat.
         sections: [
-            ...(productRows.length ? toSections(productRows, 'Produk') : []),
-            { title: 'Menu', rows: menuRows }
+            { title: 'Menu', rows: menuRows },
+            ...(productRows.length ? toSections(productRows, 'Produk') : [])
         ]
     };
 }

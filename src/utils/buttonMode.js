@@ -12,7 +12,8 @@
  * The message format per choice type comes from env so it can be swapped after
  * the device test without a code change:
  *   BUTTON_FORMAT_LIST    classicList | nativeList   (default classicList)
- *   BUTTON_FORMAT_BUTTONS quickReply                 (default quickReply)
+ *   BUTTON_FORMAT_BUTTONS list | quickReply          (default list: choices are
+ *                         sent as the device-verified classic list)
  */
 
 const settingsService = require('../services/settingsService');
@@ -35,7 +36,7 @@ async function shouldUseButtons(ctx) {
 
 /** @param {'list'|'buttons'} [kind] */
 function getFormat(kind = 'list') {
-    if (kind === 'buttons') return process.env.BUTTON_FORMAT_BUTTONS || 'quickReply';
+    if (kind === 'buttons') return process.env.BUTTON_FORMAT_BUTTONS || 'list';
     return process.env.BUTTON_FORMAT_LIST || 'classicList';
 }
 

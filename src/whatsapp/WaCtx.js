@@ -475,12 +475,22 @@ class WaCtx {
         if (!(await this._canUseInteractive())) return fallback();
 
         try {
-            const built = im.buildQuickReply({
-                body: text, footer: options.footer, title: options.title, buttons
-            });
+            const bm = require('../utils/buttonMode');
+            const built = bm.getFormat('buttons') === 'quickReply'
+                ? im.buildQuickReply({ body: text, footer: options.footer, title: options.title, buttons })
+                : im.buildList(bm.getFormat('list'), {
+                    body: text,
+                    footer: options.footer,
+                    title: options.title,
+                    buttonText: 'Pilih',
+                    sections: [{
+                        title: 'Pilihan',
+                        rows: buttons.map(b => ({ rowId: b.id, title: b.text, description: '' }))
+                    }]
+                });
             return await this._sendInteractive(built, text.length, options);
         } catch (err) {
-            console.log(clc.yellow.bold('[ BUTTON ]') + ` quick_reply failed, text fallback: ${err.message}`);
+            console.log(clc.yellow.bold('[ BUTTON ]') + ` buttons failed, text fallback: ${err.message}`);
             return fallback();
         }
     }

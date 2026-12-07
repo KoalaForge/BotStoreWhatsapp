@@ -26,7 +26,7 @@ async function replyOrderScreen(ctx, { data, menuText, saldoEnabled = true, vouc
 
     const menu = buildOrderMenu({ saldoEnabled, voucherCode, buyerNotes });
     return ctx.replyWithList(
-        `${data}\n\n_Pilih aksi lewat tombol, atau ketik nomor (1-5, 0 untuk kembali)._`,
+        `${data}\n\n_Pilih aksi lewat tombol di bawah._`,
         'Pilih Aksi',
         menu.sections,
         { onFallback: sendText }

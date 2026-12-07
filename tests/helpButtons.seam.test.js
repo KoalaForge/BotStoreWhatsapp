@@ -16,14 +16,18 @@ const run = async (raw) => {
 test('DM, button mode: full guide text, then shortcut buttons that resolve to menu/saldo/riwayat', async () => {
     buttonMode.shouldUseButtons.mockResolvedValue(true);
     const sent = await run(makeRaw.text('cara order'));
-    expect(sent[0].content.text).toContain('Panduan Order Lengkap');
+    expect(sent[0].content.text).toContain('*Panduan Order*');
+    expect(sent[0].content.text).not.toMatch(/`buy |`buynow|`menu`|`\.saldo`|`riwayat/);
     const s = JSON.stringify(sent[1].message);
     ['menu:main', 'menu:saldo', 'menu:riwayat'].forEach(id => expect(s).toContain(id));
 });
 
-test('DM, text mode: only the guide', async () => {
+test('DM, text mode: only the command guide', async () => {
     buttonMode.shouldUseButtons.mockResolvedValue(false);
-    expect(await run(makeRaw.text('cara order'))).toHaveLength(1);
+    const sent = await run(makeRaw.text('cara order'));
+    expect(sent).toHaveLength(1);
+    expect(sent[0].content.text).toContain('Panduan Order Lengkap');
+    expect(sent[0].content.text).toContain('`buy <kode> <qty>`');
 });
 
 test('group: only the group guide, never buttons', async () => {

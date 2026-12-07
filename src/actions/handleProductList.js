@@ -134,7 +134,7 @@ async function handleProductList(ctx) {
             let intro = `*${getProduct.name}*\n`;
             if (getProduct.description) intro += `_"${getProduct.description}"_\n`;
             if (ratingLine) intro += `${ratingLine}\n`;
-            intro += `\nTerjual ${totalSoldStock} pcs\n\n_Pilih varian lewat tombol, atau ketik nomornya._`;
+            intro += `\nTerjual ${totalSoldStock} pcs\n\n_Pilih varian lewat tombol di bawah._`;
             await ctx.replyWithList(intro, 'Pilih Varian', buildVariantMenu(variantItems).sections, {
                 onFallback: sendText
             });

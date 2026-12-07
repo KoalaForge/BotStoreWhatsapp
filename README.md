@@ -198,7 +198,7 @@ Buttons are used only in DMs; groups always get text. If sending a button messag
 |---|---|---|
 | `BUTTON_DEFAULT_MODE` | `teks` | Mode for users who never ran `.mode`. Set to `teks` to make text the default. |
 | `BUTTON_FORMAT_LIST` | `classicList` | `classicList` or `nativeList`. |
-| `BUTTON_FORMAT_BUTTONS` | `quickReply` | Quick-reply buttons (max 3). |
+| `BUTTON_FORMAT_BUTTONS` | `list` | `list` sends short choices as the device-verified classic list; `quickReply` uses native quick-reply buttons (max 3), unverified on some clients. |
 
 Baileys 7.0.0-rc13 does not attach the `<biz>` stanza node to interactive messages, so the bot relays them with explicit nodes. See [`docs/button-device-matrix.md`](docs/button-device-matrix.md) for the device test and the result table.
 

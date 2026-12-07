@@ -64,7 +64,7 @@ const saldoCommand = async (ctx) => {
 
         if (!ctx.isGroup && await ctx.canUseInteractive?.()) {
             await ctx.replyWithList(
-                `*Saldo — ${companyName}*\n\n*Saldo:* ${formatMoney(userBalance.balance)}\n\n_Pilih nominal top-up lewat tombol, atau ketik_ topup <nominal> _(min. 5.000)._`,
+                `*Saldo — ${companyName}*\n\n*Saldo:* ${formatMoney(userBalance.balance)}\n\n_Pilih nominal top-up lewat tombol di bawah._`,
                 'Pilih Nominal',
                 buildTopupMenu().sections,
                 { onFallback: () => ctx.reply(text) }

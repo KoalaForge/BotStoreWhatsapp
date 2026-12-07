@@ -106,6 +106,55 @@ _Pesanan auto-batal dan stok dikembalikan. Order ulang saja._
 
 _Bantuan lain? Hubungi admin._`;
 
+/** Guide for button mode: everything is done with taps, no typed commands. */
+const DM_HELP_BUTTONS = `*Panduan Order*
+
+*1. Mulai Belanja*
+Buka *Menu* lalu pilih produk dari daftar. Setiap produk punya beberapa variasi dengan harga dan stok.
+
+*2. Pilih Variasi*
+Pilih variasi yang diinginkan. Kamu akan masuk ke *Halaman Pesanan*.
+
+*3. Halaman Pesanan*
+Pilih aksi lewat tombol:
+· *Bayar QRIS* atau *Bayar Saldo*
+· *Ubah Jumlah* pesanan
+· *Pakai Voucher* diskon
+· *Catatan Pembeli*
+· *Kembali* ke daftar variasi
+
+*4. Pembayaran QRIS*
+· Scan QR yang dikirim bot
+· Transfer *persis* nominal yang tertera (jangan kurang/lebih)
+· Batas waktu: *6 menit*, reminder di menit ke-5
+· Lewat 6 menit pesanan auto-batal dan stok dikembalikan
+· Setelah bayar, tunggu 1–3 menit — produk dikirim otomatis
+
+*5. Pembayaran Saldo*
+Pilih *Bayar Saldo*, lalu konfirmasi dengan *Ya, Bayar*. Produk langsung dikirim otomatis.
+
+*6. Top-up Saldo*
+Buka *Saldo & Top Up*, pilih nominal preset atau *Nominal lain* (Rp5.000 – Rp10.000.000).
+
+*7. Riwayat Transaksi*
+Buka *Riwayat Transaksi*, pilih *Pembelian* atau *Deposit*, lalu *Export semua* untuk file lengkap.
+
+*FAQ*
+
+*Pembayaran berhasil tapi produk belum terkirim?*
+_Tunggu maks 3 menit. Jika belum, hubungi admin._
+
+*Bisa ganti jumlah setelah pilih variasi?*
+_Bisa. Di halaman pesanan pilih Ubah Jumlah._
+
+*Bisa membatalkan pesanan?*
+_Bisa. Pilih Batal di halaman pembayaran._
+
+*Waktu pembayaran habis?*
+_Pesanan auto-batal dan stok dikembalikan. Order ulang saja._
+
+_Lebih nyaman mengetik perintah? Kirim_ \`.mode teks\` _untuk kembali ke panduan perintah. Bantuan lain? Hubungi admin._`;
+
 const GROUP_HELP = `*Panduan Order — Grup*
 
 Di grup, hanya pintasan dot-command + quote-reply ke catalog yang aktif. Aksi lain dilanjutkan di DM bot.
@@ -175,12 +224,18 @@ _Bantuan lain? Hubungi admin._`;
 
 const helpCommand = async (ctx) => {
     try {
-        const helpMessage = ctx.isGroup ? GROUP_HELP : DM_HELP;
-        await ctx.reply(helpMessage);
-        // The guide is too long for a button body: send it whole, shortcuts after it.
-        if (!ctx.isGroup && await ctx.canUseInteractive?.()) {
-            await ctx.replyWithButtons('_Mau langsung mulai?_', buildHelpShortcuts(), { onFallback: async () => {} });
+        if (ctx.isGroup) {
+            await ctx.reply(GROUP_HELP);
+            return;
         }
+        // Button mode: a guide that talks about taps, not commands. The command
+        // guide is what users see when buttons are off (.mode teks / switch off).
+        if (await ctx.canUseInteractive?.()) {
+            await ctx.reply(DM_HELP_BUTTONS);
+            await ctx.replyWithButtons('_Mau langsung mulai?_', buildHelpShortcuts(), { onFallback: async () => {} });
+            return;
+        }
+        await ctx.reply(DM_HELP);
 
     } catch (err) {
         await ctx.reply('*Terjadi kesalahan saat memuat panduan.*');

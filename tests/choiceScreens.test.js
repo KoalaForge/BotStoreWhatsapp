@@ -11,7 +11,7 @@ describe('main menu', () => {
 
     test('products keep their catalog number and open by product code', () => {
         const { sections } = cs.buildMainMenu({ products, flashActive: false });
-        const rows = sections[0].rows;
+        const rows = sections[1].rows;
         expect(rows.map(r => r.rowId)).toEqual(['prod:CANVA', 'prod:NETFLIX']);
         expect(rows[0].title).toBe('1. Canva Pro');
         expect(rows[1].title).toBe('3. Netflix');
@@ -30,7 +30,7 @@ describe('main menu', () => {
 
     test('every menu row id is understood by the tap translator', () => {
         const { sections } = cs.buildMainMenu({ products, flashActive: true });
-        for (const r of sections[1].rows) {
+        for (const r of sections[0].rows) {
             expect(resolveTap(r.rowId, null)).toEqual({ text: expect.any(String) });
         }
     });
@@ -163,5 +163,16 @@ describe('quantity menu', () => {
         const rows = allRows(cs.buildQuantityMenu().sections);
         expect(rows.map(r => r.rowId)).toEqual(['qty:1', 'qty:2', 'qty:3', 'qty:5', 'qty:10', 'nav:back']);
         expect(resolveTap('qty:10', 'QUANTITY_INPUT')).toEqual({ text: '10' });
+    });
+});
+
+describe('main menu order', () => {
+    test('the Menu section comes before the products so flash sale is never pushed out', () => {
+        const { sections } = cs.buildMainMenu({
+            products: [{ code: 'A', name: 'A', index: 1, variants: [{ price: 1, stock: 1 }] }],
+            flashActive: true
+        });
+        expect(sections[0].title).toBe('Menu');
+        expect(sections[0].rows[0].rowId).toBe('menu:flash');
     });
 });

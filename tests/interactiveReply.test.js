@@ -110,6 +110,20 @@ describe('replyWithButtons', () => {
         expect(biz).toBeDefined();
     });
 
+    test('buttons format "list" (default) → verified classic list, one row per button', async () => {
+        buttonMode.shouldUseButtons.mockResolvedValue(true);
+        buttonMode.getFormat.mockImplementation((kind) => (kind === 'buttons' ? 'list' : 'classicList'));
+        const sock = createFakeSock();
+        await dmCtx(sock).replyWithButtons('Riwayat?', [
+            { id: 'hist:pembelian', text: 'Pembelian' },
+            { id: 'hist:deposit', text: 'Deposit' }
+        ]);
+        const list = sock.sent[0].message.listMessage;
+        expect(list).toBeDefined();
+        expect(list.sections[0].rows.map(r => r.rowId)).toEqual(['hist:pembelian', 'hist:deposit']);
+        expect(list.description).toBe('Riwayat?');
+    });
+
     test('button mode off → text fallback', async () => {
         buttonMode.shouldUseButtons.mockResolvedValue(false);
         const sock = createFakeSock();

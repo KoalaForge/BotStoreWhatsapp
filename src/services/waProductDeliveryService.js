@@ -63,7 +63,7 @@ async function sendRatingPrompt(sock, jid, context, { transactionId, ratingUserI
 *Variasi:* ${variantName}
 
 ` +
-                            '_Pilih nilai lewat tombol, atau balas 1-5. Ketik_ lewati _untuk melewati._',
+                            '_Pilih nilai lewat tombol di bawah._',
                         buttonText: 'Beri Rating',
                         sections: buildRatingMenu().sections
                     });

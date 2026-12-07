@@ -121,7 +121,7 @@ async function handlePayWithBalance(ctx) {
         const confirmText = `${data}\n\n*1.* Ya, Bayar\n*2.* Batal\n\n_Ketik nomor untuk memilih_`;
         if (await ctx.canUseInteractive?.()) {
             await ctx.replyWithButtons(
-                `${data}\n\n_Konfirmasi pembayaran dengan saldo, atau ketik 1 (bayar) / 2 (batal)._`,
+                `${data}\n\n_Konfirmasi pembayaran dengan saldo._`,
                 buildPayConfirmButtons(),
                 { onFallback: () => ctx.reply(confirmText) }
             );

@@ -48,3 +48,18 @@ describe('shouldUseButtons — buttons are on by default, users and owner can tu
         expect(await shouldUseButtons(dm)).toBe(false);
     });
 });
+
+describe('getFormat defaults', () => {
+    const { getFormat } = require('../src/utils/buttonMode');
+    afterEach(() => { delete process.env.BUTTON_FORMAT_BUTTONS; delete process.env.BUTTON_FORMAT_LIST; });
+
+    test('lists use the device-verified classic list; buttons render as that list too', () => {
+        expect(getFormat('list')).toBe('classicList');
+        expect(getFormat('buttons')).toBe('list');
+    });
+
+    test('quickReply stays available through env', () => {
+        process.env.BUTTON_FORMAT_BUTTONS = 'quickReply';
+        expect(getFormat('buttons')).toBe('quickReply');
+    });
+});
