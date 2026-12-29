@@ -324,7 +324,9 @@ class OrderService {
     async getVoucherDetails(userId, subtotal, resellerContext = null) {
         const userState = await voucherState.getUserVoucherState(userId);
 
-        if (!userState || !userState.voucherCode) {
+        // The quantity can drop after the voucher was applied: below the minimum it
+        // gives nothing, and it stays in state so raising the quantity restores it.
+        if (!userState || !userState.voucherCode || subtotal < (userState.minOrderAmount || 0)) {
             return {
                 voucherCode: null,
                 voucherDiscount: 0,

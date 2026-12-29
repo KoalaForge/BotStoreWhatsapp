@@ -77,6 +77,7 @@ class VoucherService {
             return {
                 isValid: true,
                 voucherCode: voucher.code,
+                minOrderAmount: voucher.min_order_amount || 0,
                 discountAmount: discountAmount,
                 newTotal: newTotal,
                 discountType: voucher.discount_type,
