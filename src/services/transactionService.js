@@ -164,6 +164,15 @@ class TransactionService {
     async createPlatformRecord(sourceData, options = {}) {
         if (modeService.isSingleMode()) return null;
 
+        // Delivery is retried after a failure, and must not book the sale again
+        const booked = sourceData.transactionId && await TransactionModel.findOne({
+            platform_reference: sourceData.transactionId,
+            transaction_type: sourceData.transaction_type || 'product',
+            ownerId: null,
+            botId: null
+        });
+        if (booked) return booked;
+
         // Generate platform transaction ID using default settings (no context needed)
         const type = sourceData.transaction_type || 'product';
         const platformTransactionId = await generatePlatformTransactionId(type, null);
