@@ -14,7 +14,7 @@ const { resolveBanner, sendWithBanner } = require('../../utils/bannerResolver');
 const { buildCSInline } = require('./cs');
 const { buildVariantItems } = require('../../utils/variantDisplayHelper');
 const { buildMainMenu } = require('../../utils/choiceScreens');
-const voucherService = require('../../services/voucherService');
+const { getPromoTeaser } = require('../../services/promoTeaserService');
 const { isLaporanEnabled } = require('../../utils/featureFlags');
 const { getStockTerjualBatch } = require('../../utils/stockUtils');
 const { buildGreeting } = require('../../utils/greetingHelper');
@@ -182,6 +182,9 @@ const listProduct = async (ctx) => {
         const senderJid = msgKey.participant || ctx.jid;
         const mentionPhone = String(senderJid).split('@')[0].split(':')[0];
 
+        // DM only: flash sale items are browsed and bought there
+        const promo = ctx.isGroup ? { flash: null, voucher: null } : await getPromoTeaser(ctx);
+
         const lines = [];
         lines.push(renderWelcomeHeader(mentionPhone, companyName, greeting));
         lines.push('');
@@ -193,6 +196,11 @@ const listProduct = async (ctx) => {
             lines.push(`🛟 *CS*    : ${csContent}`);
         }
         lines.push('');
+        if (promo.flash || promo.voucher) {
+            if (promo.flash) lines.push(`${promo.flash}. Ketik \`flashsale\``);
+            if (promo.voucher) lines.push(`${promo.voucher}. Ketik \`voucher\``);
+            lines.push('');
+        }
         lines.push(renderPintasanBlock(ctx.isGroup));
         lines.push('');
 
@@ -225,14 +233,6 @@ const listProduct = async (ctx) => {
         } else {
             lines.push('_Ketik nomor produk (mis. `1`) untuk lihat semua varian._');
             lines.push('_Atau pakai pintasan langsung:_ `buy <kode> <jumlah>` _/_ `buynow <kode> <jumlah>`');
-
-            // Flash sale is browsed in DM only (choosing an item continues in the DM order flow).
-            // Failing to check must never break the product list.
-            const flashSaleActive = await flashSaleService.hasEligibleItems(ctx).catch(() => false);
-            if (flashSaleActive) {
-                lines.push('');
-                lines.push('🔥 *Flash Sale sedang berlangsung!* Ketik `flashsale` untuk melihat promonya.');
-            }
         }
 
         screenState.setScreen(jid, 'PRODUCT_LIST', {});
@@ -244,9 +244,6 @@ const listProduct = async (ctx) => {
             // explains when nothing is running.
             const flashActive = await flashSaleService.isEnabled(ctx).catch(() => false);
             const laporanEnabled = await isLaporanEnabled(ctx);
-            const voucherActive = await voucherService.getAllVouchers(ctx, true)
-                .then(vouchers => vouchers.some(v => v.isValid()))
-                .catch(() => false);
             const menuProducts = allProducts
                 .map((product, i) => ({
                     code: product.code,
@@ -263,7 +260,7 @@ const listProduct = async (ctx) => {
                 '',
                 `💎 *Saldo* : ${formatMoney(balance)}`,
                 ...(csLine ? [`🛟 *CS*    : ${csLine.replace(/^\*CS:\*\s*/, '')}`] : []),
-                ...(flashActive ? ['', '🔥 *Flash Sale sedang berlangsung!*'] : []),
+                ...(promo.flash || promo.voucher ? ['', ...[promo.flash, promo.voucher].filter(Boolean)] : []),
                 '',
                 '_Pilih produk atau menu lewat tombol di bawah._'
             ].join('\n');
@@ -272,7 +269,7 @@ const listProduct = async (ctx) => {
             await ctx.replyWithList(
                 intro,
                 'Pilih Disini',
-                buildMainMenu({ products: menuProducts, flashActive, laporanEnabled, voucherActive }).sections,
+                buildMainMenu({ products: menuProducts, flashActive, laporanEnabled, voucherActive: Boolean(promo.voucher) }).sections,
                 {
                     onFallback: () => sendWithBanner(ctx, lines.join('\n'), banner, { mentions: [senderJid] })
                 }
