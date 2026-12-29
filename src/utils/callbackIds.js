@@ -25,14 +25,21 @@ function orderActionToCallback(action) {
     return ORDER_CALLBACKS[action] || null;
 }
 
-// Fixed numbers used by the ORDER_CONFIRM screen's number handler.
+// Numbers of the full order menu, used when the screen has no stored actionMap.
 const ORDER_NUMBERS = { qris: '1', saldo: '2', qty: '3', voucher: '4', notes: '5' };
+
+/** Number the tapped order action has on the menu that was sent. */
+function orderNumber(id, key, actionMap) {
+    if (!actionMap) return ORDER_NUMBERS[key];
+    return Object.keys(actionMap).find(num => ORDER_CALLBACKS[actionMap[num]] === id);
+}
 
 const GLOBAL_TEXT = {
     'menu:main': 'menu',
     'menu:saldo': 'saldo',
     'menu:riwayat': 'riwayat',
     'menu:flash': 'flash sale',
+    'menu:voucher': '.vouchers',
     'menu:cara': 'cara order',
     'menu:list': 'list produk',
     'menu:lapor': 'lapor',
@@ -81,7 +88,8 @@ function resolveTap(id, screen, state = null) {
     }
 
     if ((m = id.match(/^order:(\w+)$/)) && ORDER_NUMBERS[m[1]]) {
-        return current === 'ORDER_CONFIRM' ? { text: ORDER_NUMBERS[m[1]] } : { stale: true };
+        const num = current === 'ORDER_CONFIRM' ? orderNumber(id, m[1], state?.actionMap) : null;
+        return num ? { text: num } : { stale: true };
     }
 
     if (id === 'pay:confirm' || id === 'pay:cancel') {

@@ -14,6 +14,7 @@ const { resolveBanner, sendWithBanner } = require('../../utils/bannerResolver');
 const { buildCSInline } = require('./cs');
 const { buildVariantItems } = require('../../utils/variantDisplayHelper');
 const { buildMainMenu } = require('../../utils/choiceScreens');
+const voucherService = require('../../services/voucherService');
 const { isLaporanEnabled } = require('../../utils/featureFlags');
 const { getStockTerjualBatch } = require('../../utils/stockUtils');
 const { buildGreeting } = require('../../utils/greetingHelper');
@@ -243,6 +244,9 @@ const listProduct = async (ctx) => {
             // explains when nothing is running.
             const flashActive = await flashSaleService.isEnabled(ctx).catch(() => false);
             const laporanEnabled = await isLaporanEnabled(ctx);
+            const voucherActive = await voucherService.getAllVouchers(ctx, true)
+                .then(vouchers => vouchers.some(v => v.isValid()))
+                .catch(() => false);
             const menuProducts = allProducts
                 .map((product, i) => ({
                     code: product.code,
@@ -268,7 +272,7 @@ const listProduct = async (ctx) => {
             await ctx.replyWithList(
                 intro,
                 'Pilih Disini',
-                buildMainMenu({ products: menuProducts, flashActive, laporanEnabled }).sections,
+                buildMainMenu({ products: menuProducts, flashActive, laporanEnabled, voucherActive }).sections,
                 {
                     onFallback: () => sendWithBanner(ctx, lines.join('\n'), banner, { mentions: [senderJid] })
                 }

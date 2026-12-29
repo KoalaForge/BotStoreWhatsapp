@@ -16,6 +16,7 @@ const lapor = require('../command/publicCommand/lapor');
 
 // Top-up preset nominals mapped to number keys 1-4 (same list as the top-up buttons)
 const { TOPUP_PRESETS, buildQuantityMenu } = require('../utils/choiceScreens');
+const { buildOrderMenuText } = require('../utils/orderMenuText');
 
 /**
  * Registers all hears and action handlers on the WhatsApp message router.
@@ -234,6 +235,13 @@ function registerHandlers(router) {
             if (await actions.handleFlashSaleList.handleFlashSaleNav(ctx, userId, lower, flashState)) return;
         }
 
+        // --- "voucher" / "voucher KODE" ---
+        const voucherText = text.match(/^vouchers?(?:\s+(\S+))?$/i);
+        if (voucherText) {
+            await handleVoucherText(ctx, userId, voucherText[1]);
+            return;
+        }
+
         // --- Number input: route based on current screen ---
         if (/^\d+$/.test(text)) {
             const handled = await handleNumberInput(ctx, userId, parseInt(text, 10), text);
@@ -339,6 +347,30 @@ function registerHandlers(router) {
         menuCooldownState.markMenuSent(ctx.from);
         await command.listProduct(ctx);
     });
+}
+
+/**
+ * On the order screen "voucher" asks for a code and "voucher KODE" applies it.
+ * Anywhere else it lists the vouchers.
+ */
+async function handleVoucherText(ctx, userId, code) {
+    const state = screenState.getScreen(userId);
+    if (state?.screen !== 'ORDER_CONFIRM') {
+        await command.voucherCommand(ctx);
+        return;
+    }
+
+    if (!code) {
+        const vState = await voucherState.getUserVoucherState(userId);
+        await actions.voucherActions.handleApplyVoucherRequest(ctx, state.variantCode, vState?.orderAmount);
+        return;
+    }
+
+    await voucherState.updateUserVoucherState(userId, {
+        awaitingVoucherCode: true,
+        variantCode: state.variantCode
+    });
+    await actions.voucherActions.handleVoucherCodeInput(ctx, code);
 }
 
 /**
@@ -477,8 +509,8 @@ async function handleVariantSelect(ctx, userId, num, state) {
 }
 
 /**
- * ORDER_CONFIRM: numbered action menu.
- * 1=payQris, 2=payBalance, 3=quantityInput, 4=voucher, 5=buyerNotes, 0=back
+ * ORDER_CONFIRM: numbered action menu. The numbers come from the actionMap of
+ * the menu that was sent, because they shift when saldo is disabled.
  */
 async function handleOrderConfirm(ctx, userId, num, state) {
     const variantCode = state.variantCode;
@@ -489,14 +521,14 @@ async function handleOrderConfirm(ctx, userId, num, state) {
         ctx.session.lastOrderMessage = state.orderMessage;
     }
 
-    switch (num) {
-        case 1:
-            // Pay with QRIS
+    const actionMap = state.actionMap || buildOrderMenuText().actionMap;
+
+    switch (actionMap[num]) {
+        case 'pay-with-qris':
             await actions.payWithQris(ctx);
             return true;
 
-        case 2:
-            // Pay with balance
+        case 'pay-with-balance':
             screenState.setScreen(userId, 'PAY_BALANCE_CONFIRM', {
                 variantCode,
                 productCode: state.productCode,
@@ -505,8 +537,7 @@ async function handleOrderConfirm(ctx, userId, num, state) {
             await actions.handlePayWithBalance(ctx);
             return true;
 
-        case 3:
-            // Enter quantity
+        case 'change-quantity':
             screenState.setScreen(userId, 'QUANTITY_INPUT', {
                 variantCode,
                 productCode: state.productCode
@@ -526,8 +557,8 @@ async function handleOrderConfirm(ctx, userId, num, state) {
             }
             return true;
 
-        case 4: {
-            // Voucher: toggle apply/remove based on current state
+        case 'apply-voucher':
+        case 'remove-voucher': {
             const vState = await voucherState.getUserVoucherState(userId);
             if (vState?.voucherCode) {
                 // handleRemoveVoucher auto re-renders order screen via showPesanan
@@ -539,8 +570,8 @@ async function handleOrderConfirm(ctx, userId, num, state) {
             return true;
         }
 
-        case 5:
-            // Buyer notes
+        case 'add-buyer-notes':
+        case 'edit-buyer-notes':
             if (variantCode) {
                 await actions.handleBuyerNotes.handleAddBuyerNotes(ctx, null, variantCode);
             } else {
@@ -549,7 +580,7 @@ async function handleOrderConfirm(ctx, userId, num, state) {
             return true;
 
         default:
-            await ctx.reply('Pilih 1-5, atau ketik `0` untuk kembali.');
+            await ctx.reply(`Pilih 1-${Object.keys(actionMap).length - 1}, atau ketik \`0\` untuk kembali.`);
             return true;
     }
 }

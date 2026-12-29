@@ -34,9 +34,9 @@ function toSections(rows, title) {
 
 /**
  * Main menu: the catalog (one row per product) plus the shortcut menu.
- * @param {{products: Array<{code, name, index, variants: Array<{price, stock}>}>, flashActive: boolean}} p
+ * @param {{products: Array<{code, name, index, variants: Array<{price, stock}>}>, flashActive: boolean, voucherActive?: boolean}} p
  */
-function buildMainMenu({ products, flashActive, laporanEnabled = false }) {
+function buildMainMenu({ products, flashActive, laporanEnabled = false, voucherActive = false }) {
     const productRows = products.map(p => {
         const prices = p.variants.map(v => v.price);
         const stock = p.variants.reduce((sum, v) => sum + (v.stock || 0), 0);
@@ -54,6 +54,9 @@ function buildMainMenu({ products, flashActive, laporanEnabled = false }) {
     ];
     if (laporanEnabled) {
         menuRows.push({ rowId: 'menu:lapor', title: '🛟 Lapor Masalah', description: 'Ada kendala dengan pesanan?' });
+    }
+    if (voucherActive) {
+        menuRows.unshift({ rowId: 'menu:voucher', title: '🎟️ Voucher', description: 'Kode diskon yang tersedia' });
     }
     if (flashActive) {
         menuRows.unshift({ rowId: 'menu:flash', title: '🔥 Flash Sale', description: 'Promo yang sedang berjalan' });
