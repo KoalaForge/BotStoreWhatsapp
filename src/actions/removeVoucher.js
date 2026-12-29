@@ -5,6 +5,7 @@
  */
 
 const voucherState = require('../state/voucherState');
+const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
 
 /**
@@ -28,7 +29,7 @@ async function handleRemoveVoucher(ctx) {
             if (variantCode) {
                 ctx.match = [null, variantCode];
                 const showPesanan = require('./showPesanan');
-                await showPesanan(ctx);
+                await showPesanan(ctx, screenState.getScreen(userId)?.orderQuantity);
             }
         } else {
             await ctx.reply('Tidak ada voucher yang aktif.');

@@ -208,6 +208,7 @@ describe('order screen (showPesanan.resolveVariantContext)', () => {
 
 describe('quantity change (plusMinesStockProduct)', () => {
     function arrangeQuantityScreen() {
+        jest.spyOn(require('../src/state/voucherState'), 'updateUserVoucherState').mockResolvedValue();
         jest.spyOn(buyerNotesState, 'getAppliedNotes').mockResolvedValue(null);
         jest.spyOn(orderService, 'getVoucherDetails').mockImplementation(async (_u, subtotal) => ({
             voucherCode: null, voucherDiscount: 0, isCapped: false, subtotal, totalPrice: subtotal, hasVoucher: false

@@ -6,6 +6,7 @@ const resellerVariantConfigRepository = require("../repositories/ResellerVariant
 const messageFormatter = require("../utils/waMessageFormatter");
 const orderService = require("../services/orderService");
 const resellerState = require("../state/resellerState");
+const voucherState = require("../state/voucherState");
 const resellerService = require("../services/resellerService");
 const buyerNotesState = require("../state/buyerNotesState");
 const { buildOrderMenuText } = require("../utils/orderMenuText");
@@ -123,8 +124,11 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
 
         const { menuText, actionMap } = buildOrderMenuText({ saldoEnabled, voucherCode, buyerNotes });
 
+        await voucherState.updateUserVoucherState(userId, { variantCode, orderAmount: subtotal });
+
         screenState.setScreen(userId, 'ORDER_CONFIRM', {
             variantCode,
+            orderQuantity: newQuantity,
             productCode: product?.code,
             actionMap,
             orderMessage: data,

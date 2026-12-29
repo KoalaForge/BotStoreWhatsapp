@@ -8,6 +8,7 @@
 
 const voucherService = require('../services/voucherService');
 const voucherState = require('../state/voucherState');
+const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
 
 /**
@@ -45,6 +46,7 @@ async function handleVoucherCodeInput(ctx, voucherCode) {
                 discountType: result.discountType,
                 discountValue: result.discountValue,
                 maxDiscountAmount: result.maxDiscountAmount,
+                minOrderAmount: result.minOrderAmount,
                 variantCode: state.variantCode,
                 awaitingVoucherCode: false,
                 orderAmount: state.orderAmount
@@ -62,7 +64,7 @@ async function handleVoucherCodeInput(ctx, voucherCode) {
             if (state.variantCode) {
                 ctx.match = [null, state.variantCode];
                 const showPesanan = require('./showPesanan');
-                await showPesanan(ctx);
+                await showPesanan(ctx, screenState.getScreen(userId)?.orderQuantity);
             }
         } else {
             await ctx.reply(

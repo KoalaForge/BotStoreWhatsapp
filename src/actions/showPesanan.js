@@ -217,12 +217,13 @@ async function prepareOrder(ctx, quantity = 1) {
 
     await voucherState.updateUserVoucherState(userId, {
         variantCode: variantValue,
-        orderAmount: orderQuantity
+        orderAmount: subtotal
     });
 
     screenState.setScreen(userId, 'ORDER_CONFIRM', {
         variantCode: variantValue,
         productCode: product.code,
+        orderQuantity,
         actionMap,
         orderMessage: data,
         // What the buyer was shown: payment handlers refuse to charge more than
@@ -250,9 +251,9 @@ async function prepareOrder(ctx, quantity = 1) {
     };
 }
 
-async function showPesanan(ctx) {
+async function showPesanan(ctx, quantity) {
     try {
-        const result = await prepareOrder(ctx);
+        const result = await prepareOrder(ctx, quantity);
         if (!result) return;
         return replyOrderScreen(ctx, result);
     } catch (err) {
