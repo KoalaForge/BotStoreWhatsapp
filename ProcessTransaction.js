@@ -211,13 +211,16 @@ async function processOneTransaction(sock, transaction, statusData) {
     const currentTime = moment();
     const { expiresAt, reminderAt } = _resolveExpiry(transaction);
 
-    if (currentTime.isSameOrAfter(expiresAt)) {
-        await handleExpiredTransaction(sock, context, transaction, transaction.formattedDate);
-        return;
-    }
+    // Expiry and reminders are about paying: once paid, only delivery is left
+    if (transaction.isSuccess !== true) {
+        if (currentTime.isSameOrAfter(expiresAt)) {
+            await handleExpiredTransaction(sock, context, transaction, transaction.formattedDate);
+            return;
+        }
 
-    if (currentTime.isSameOrAfter(reminderAt) && transaction.isReminded === false) {
-        await handleTransactionReminder(sock, context, transaction);
+        if (currentTime.isSameOrAfter(reminderAt) && transaction.isReminded === false) {
+            await handleTransactionReminder(sock, context, transaction);
+        }
     }
 
     await detectPaymentAndDeliver(sock, context, transaction, statusData);
@@ -229,6 +232,8 @@ async function processOneTransaction(sock, transaction, statusData) {
  * but they still need to expire and get a reminder — see _resolveExpiry().
  */
 async function processExpiryAndReminders(sock, transaction) {
+    if (transaction.isSuccess === true) return;
+
     const context = await repositoryContext.createContext(transaction.botId, transaction.ownerId);
 
     const currentTime = moment();
