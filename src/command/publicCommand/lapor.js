@@ -42,6 +42,7 @@ const fmtDate = (d) => moment(d).tz('Asia/Jakarta').format('DD MMM HH:mm');
 const fmtDateLong = (d) => moment(d).tz('Asia/Jakarta').format('DD MMM YYYY HH:mm') + ' WIB';
 
 async function productLabel(ctx, tx) {
+    if (tx?.item_summary) return tx.item_summary;
     if (!tx?.productCode) return 'Top up saldo';
     const variant = await productVariantRepository.findByCodeVariant(ctx, tx.productCode);
     if (!variant) return tx.productCode;

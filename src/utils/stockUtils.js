@@ -1,3 +1,4 @@
+const { soldLines } = require('./soldLines');
 const TransactionModel = require('../database/models/transactionModels');
 
 /**
@@ -25,7 +26,7 @@ const getStockTerjual = async (context, code) => {
     if (ownerId) match.ownerId = ownerId;
 
     const result = await TransactionModel.aggregate([
-        { $match: match },
+        ...soldLines(match),
         { $group: { _id: null, totalSold: { $sum: '$orderQuantity' } } }
     ]);
 
@@ -55,7 +56,7 @@ const getStockTerjualBatch = async (context, codes) => {
     if (ownerId) match.ownerId = ownerId;
 
     const results = await TransactionModel.aggregate([
-        { $match: match },
+        ...soldLines(match),
         { $group: { _id: '$productCode', totalSold: { $sum: '$orderQuantity' } } }
     ]);
 

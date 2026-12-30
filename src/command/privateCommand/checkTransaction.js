@@ -96,9 +96,13 @@ const checkTransaction = async (ctx) => {
         // Product info
         if (transaction.transaction_type === 'product') {
             msg += `*Informasi Produk*\n`;
-            const { productName, variantName } = await resolveProductDetails(ctx, transaction.productCode);
-            msg += `*Product Name:* ${productName}\n`;
-            msg += `*Variant Name:* ${variantName}\n`;
+            if (transaction.item_summary) {
+                msg += `*Item:* ${transaction.item_summary}\n`;
+            } else {
+                const { productName, variantName } = await resolveProductDetails(ctx, transaction.productCode);
+                msg += `*Product Name:* ${productName}\n`;
+                msg += `*Variant Name:* ${variantName}\n`;
+            }
             if (transaction.orderQuantity) {
                 msg += `*Quantity:* ${transaction.orderQuantity} item\n`;
             }

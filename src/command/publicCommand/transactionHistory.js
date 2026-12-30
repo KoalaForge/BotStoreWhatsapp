@@ -77,7 +77,7 @@ const showPurchaseHistory = async (ctx) => {
         for (let i = 0; i < transactions.length; i++) {
             const txn = transactions[i];
 
-            const productName = txn.productCode
+            const productName = txn.item_summary ? txn.item_summary : txn.productCode
                 ? await resolveProductName(ctx, txn.productCode)
                 : 'Produk tidak ditemukan';
 
@@ -166,7 +166,7 @@ const exportPurchaseHistory = async (ctx) => {
         for (let i = 0; i < transactions.length; i++) {
             const txn = transactions[i];
 
-            const productName = txn.productCode
+            const productName = txn.item_summary ? txn.item_summary : txn.productCode
                 ? await resolveProductName(ctx, txn.productCode)
                 : 'Produk tidak ditemukan';
 
