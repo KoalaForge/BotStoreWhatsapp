@@ -9,66 +9,134 @@ const cartService = require('./cartService');
 const waProductDeliveryService = require('./waProductDeliveryService');
 const { sendNotification, sendFileNotification } = require('../utils/waNotifications');
 const { withRetry } = require('../utils/waRetry');
-const { formatMoney } = require('../database/models/money');
+const productVariantRepository = require('../repositories/ProductVariantRepository');
+const botUserRepository = require('../repositories/BotUserRepository');
+const pricingService = require('./pricingService');
+const ownerBalanceService = require('./ownerBalanceService');
+const waMessageFormatter = require('../utils/waMessageFormatter');
+const fileDelivery = require('../utils/fileDelivery');
 
 const ALERT_AFTER_FAILURES = 5;
-const name = item => `${item.product_name} — ${item.variant_name}`;
 
-async function itemSection(context, item, index) {
+/** Everything a single-product sale reports, for one variant of the cart. */
+async function describeItem(context, transaction, item) {
+    const resold = item.cost_price != null;
     // Resold items carry the platform's terms
-    const terms = item.cost_price != null
+    const terms = resold
         ? await productVariantSnkModel.findOne({ codeVariant: item.codeVariant, ownerId: null })
         : await productVariantSnkRepository.findByCodeVariant(context, item.codeVariant);
-    const data = (item.data || []).flatMap(unit => String(unit.dataStock ?? '').split(',').map(part => part.trim()));
-    const snk = [terms?.termsAndConditions, terms?.warrantyTerms].filter(Boolean);
-    if (snk.length === 0 && terms?.content) snk.push(terms.content);
+    const variant = resold
+        ? await productVariantRepository.findPlatformVariant(item.codeVariant)
+        : await productVariantRepository.findByCodeVariant(context, item.codeVariant);
 
-    return [`== ${index + 1}. ${name(item)} (x${item.quantity}) ==`, ...data, ...(snk.length ? ['', 'S&K:', ...snk] : []), ''].join('\n');
+    let resellerInfo = null;
+    if (resold) {
+        const totalCost = item.cost_price * item.quantity;
+        const net = transaction.cart_lines?.find(line => line.productCode === item.codeVariant)?.totalPrice
+            ?? item.unit_price * item.quantity;
+        resellerInfo = {
+            markupPerUnit: item.unit_price - item.cost_price,
+            costPerUnit: item.cost_price,
+            totalCost,
+            totalProfit: net - totalCost
+        };
+    }
+
+    return {
+        productName: item.product_name,
+        variantName: item.variant_name,
+        quantity: item.quantity,
+        variantPrice: item.unit_price || variant?.price || 0,
+        appliedTier: item.applied_tier || (variant && !item.flash_sale_id
+            ? pricingService.getApplicableTier(variant, item.quantity)
+            : null),
+        orderData: (item.data || []).map(unit => unit.dataStock).join('\n'),
+        snkContent: terms?.content || null,
+        snkTermsAndConditions: terms?.termsAndConditions || null,
+        snkWarrantyTerms: terms?.warrantyTerms || null,
+        resellerInfo
+    };
 }
 
-function summary(transaction, items, { paymentDate, newBalance, buyer }) {
-    return [
-        buyer ? '🛒 *PENJUALAN KERANJANG*' : '✅ *PEMBAYARAN BERHASIL*',
-        [`ID: \`${transaction.transactionId}\``, buyer, paymentDate, transaction.buyer_notes && buyer ? `Catatan: ${transaction.buyer_notes}` : null].filter(Boolean).join('\n'),
-        items.map(item => `• ${name(item)} × ${item.quantity}`).join('\n'),
-        [
-            transaction.voucherCode ? `Voucher ${transaction.voucherCode}: -${formatMoney(transaction.voucherDiscount || 0)}` : null,
-            `*Total: ${formatMoney(transaction.totalPrice)}*`,
-            newBalance == null ? null : `Sisa saldo: ${formatMoney(newBalance)}`
-        ].filter(Boolean).join('\n')
-    ].join('\n\n');
+async function describeSale(context, transaction, rows) {
+    const items = await Promise.all(rows.map(row => describeItem(context, transaction, row)));
+    const resold = items.filter(item => item.resellerInfo);
+    if (resold.length && transaction.balance_deducted) {
+        resold[resold.length - 1].resellerInfo.remainingBalance =
+            await ownerBalanceService.getAvailableBalance(transaction.ownerId);
+    }
+    const user = await botUserRepository.findByWhatsappId(context, transaction.user_id);
+
+    return { items, buyer: user?.name || transaction.user_id };
 }
 
-async function send(sock, context, transaction, items, { paymentDate, newBalance }) {
+async function send(sock, context, transaction, rows, { paymentDate, newBalance }) {
     const { transactionId, chatId } = transaction;
     const record = field => transactionRepository.updateOne(context, { transactionId }, { $set: { [field]: 1 } });
-    const sections = await Promise.all(items.map((item, index) => itemSection(context, item, index)));
-    const document = Buffer.from([transactionId, '', ...sections].join('\n'), 'utf-8');
+    const { items, buyer } = await describeSale(context, transaction, rows);
+    const receipt = {
+        transactionId,
+        items,
+        totalPrice: transaction.totalPrice,
+        payment_method_code: transaction.payment_method_code,
+        paymentDate,
+        newBalance,
+        voucherCode: transaction.voucherCode,
+        voucherDiscount: transaction.voucherDiscount || 0
+    };
+    const sale = { ...receipt, buyer, buyer_notes: transaction.buyer_notes || null };
+
+    // Same rule as a single purchase: a large or long order goes out as a file
+    let asFile = fileDelivery.shouldDeliverAsFile(items.reduce((sum, item) => sum + item.quantity, 0));
+    let message = asFile ? null : waMessageFormatter.formatCartSuccessMessage(receipt);
+    let adminMessage = asFile ? null : waMessageFormatter.formatCartAdminNotification(sale);
+    if (!asFile) asFile = fileDelivery.exceedsMessageLimit(message) || fileDelivery.exceedsMessageLimit(adminMessage);
+
+    let document = null;
     const fileName = `${transactionId}.txt`;
+    if (asFile) {
+        message = waMessageFormatter.formatCartSuccessMessage({ ...receipt, withData: false });
+        const snkInFile = fileDelivery.exceedsMessageLimit(message);
+        if (snkInFile) message = waMessageFormatter.formatCartSuccessMessage({ ...receipt, withData: false, withSnk: false });
+        adminMessage = waMessageFormatter.formatCartAdminNotification({ ...sale, withData: false });
+
+        document = Buffer.from(items.map(item => [
+            fileDelivery.generateFileContent({
+                transactionId,
+                productName: item.productName,
+                variantName: item.variantName,
+                orderData: item.orderData,
+                orderQuantity: item.quantity
+            }),
+            snkInFile ? waMessageFormatter._formatSnK(item.snkContent, item.snkTermsAndConditions, item.snkWarrantyTerms) : ''
+        ].filter(Boolean).join('\n')).join('\n\n'), 'utf-8');
+    }
 
     if (!transaction.customerSummaryMessageId) {
-        await withRetry(() => sock.sendMessage(chatId, { text: summary(transaction, items, { paymentDate, newBalance }) }));
+        await withRetry(() => sock.sendMessage(chatId, { text: message }));
         await record('customerSummaryMessageId');
     }
-    if (!transaction.customerDocumentMessageId) {
+    if (document && !transaction.customerDocumentMessageId) {
         await withRetry(() => sock.sendMessage(chatId, {
             document, fileName, mimetype: 'text/plain', caption: `Data pembelian untuk transaksi \`${transactionId}\``
         }));
         await record('customerDocumentMessageId');
     }
 
+    // One rating covers every variant of the order
     await waProductDeliveryService.sendRatingPrompt(sock, chatId, context, {
         transactionId,
         ratingUserId: transaction.user_id,
-        productName: items[0].product_name,
-        variantName: items[0].variant_name
+        productName: [...new Set(items.map(item => item.productName))].join(', '),
+        variantName: items.map(item => item.variantName).join(', ')
     });
 
     // The buyer has the goods: an admin who cannot be messaged changes nothing
     try {
-        const buyer = String(transaction.user_id);
-        await sendNotification(sock, summary(transaction, items, { paymentDate, buyer }), context);
-        await sendFileNotification(sock, document, fileName, context, `Data pembelian: \`${transactionId}\` | ${buyer}`);
+        await sendNotification(sock, adminMessage, context);
+        if (document) {
+            await sendFileNotification(sock, document, fileName, context, `Data pembelian: \`${transactionId}\` | ${buyer}`);
+        }
     } catch (err) {
         console.error(`[cartDelivery] Admin notification failed: ${err.message}`);
     }
@@ -83,7 +151,8 @@ async function countFailure(sock, context, transaction, error) {
         if (stored?.delivery_failures !== ALERT_AFTER_FAILURES) return;
 
         await sendNotification(sock, [
-            '⚠️ *Pesanan keranjang belum terkirim*',
+            '> *Pesanan Keranjang Belum Terkirim*',
+            '',
             'Pembeli sudah bayar, tapi pengiriman gagal berulang kali.',
             `ID: \`${transactionId}\``,
             `Pembeli: ${transaction.user_id}`,

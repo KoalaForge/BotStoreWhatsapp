@@ -362,6 +362,129 @@ class MessageFormatter {
         return message;
     }
 
+    /** `*1. Netflix — 1 Bulan*` above each variant's data, only when there are several. */
+    _itemHeading(items, item, index) {
+        return items.length > 1 ? `*${index + 1}. ${item.productName} — ${item.variantName}*\n` : '';
+    }
+
+    _formatCartData(items) {
+        return items.map((item, index) => {
+            const snk = this._formatSnK(item.snkContent, item.snkTermsAndConditions, item.snkWarrantyTerms);
+            return this._itemHeading(items, item, index)
+                + htmlToWhatsApp(parseOrderData(item.orderData)).trim()
+                + (snk ? `\n\n${snk}` : '');
+        }).join('\n\n');
+    }
+
+    /**
+     * formatProductSuccessMessage for a cart order: the same lines, with one
+     * product block and one data block per variant. Without data it is the
+     * summary sent ahead of the file.
+     */
+    formatCartSuccessMessage({
+        transactionId, items, totalPrice, payment_method_code = 'qris', paymentDate,
+        newBalance = null, voucherCode = null, voucherDiscount = 0, withData = true, withSnk = true
+    }) {
+        const date = moment(paymentDate, 'YYYY-MM-DD HH:mm:ss');
+
+        let message = `> *Pembayaran Berhasil*\n\n`;
+        message += `*ID:* \`${transactionId}\`\n\n`;
+        message += items.map(item =>
+            `*Produk:* ${item.productName}\n*Variasi:* ${item.variantName ?? '-'}\n*Jumlah:* ${item.quantity}x\n`).join('\n');
+        message += '\n';
+        message += this._formatCustomerVoucherLines({ voucherCode, voucherDiscount, totalPrice });
+        message += `*Total Bayar:* Rp ${totalPrice.toLocaleString('id-ID')}\n`;
+        message += this._formatCustomerPaymentMethodLines({ payment_method_code, newBalance });
+        message += `*Tanggal:* ${date.format('DD MMM YYYY')}, ${date.format('HH:mm')} WIB\n`;
+
+        if (withData) {
+            message += `\n*Data Pembelian*\n\n${this._formatCartData(items)}\n\n`;
+            message += `_Simpan data ini sebagai bukti pembelian untuk klaim garansi._`;
+            return message;
+        }
+
+        message += `\n_Data pembelian dikirim dalam file terpisah di bawah._\n`;
+        if (withSnk) {
+            items.forEach((item, index) => {
+                const snk = this._formatSnK(item.snkContent, item.snkTermsAndConditions, item.snkWarrantyTerms);
+                if (snk) message += `\n${this._itemHeading(items, item, index)}${snk}\n`;
+            });
+        }
+        message += `\n_Simpan file data pembelian sebagai bukti pembelian untuk klaim garansi._`;
+        return message;
+    }
+
+    /** formatProductAdminNotification for a cart order, with every variant's details. */
+    formatCartAdminNotification({
+        transactionId, buyer, items, totalPrice, payment_method_code = 'qris', paymentDate,
+        voucherCode = null, voucherDiscount = 0, buyer_notes = null, withData = true
+    }) {
+        const date = moment(paymentDate, 'YYYY-MM-DD HH:mm:ss');
+
+        let message = `\n> *Transaksi Baru*\n\n`;
+        message += `*Reff:* \`${transactionId}\`\n`;
+        message += `Pembeli: ${buyer}\n`;
+        message += items.map(item =>
+            `Produk: ${item.productName} — ${item.variantName}\n`
+            + `Harga: Rp ${item.variantPrice.toLocaleString('id-ID')}\n`
+            + (item.appliedTier ? `_(grosir ≥${item.appliedTier.min_qty} pcs)_\n` : '')
+            + `Jumlah: ${item.quantity}x\n`).join('\n');
+        message += '\n';
+        message += this._formatAdminVoucherLines({ voucherCode, voucherDiscount, totalPrice });
+        message += `*Total:* Rp ${totalPrice.toLocaleString('id-ID')}\n`;
+        message += this._formatAdminPaymentMethodLine(payment_method_code);
+        for (const item of items) {
+            message += this._formatResellerInfoLines(item.resellerInfo)
+                .replace('*Profit*', `*Profit — ${item.productName} ${item.variantName}*`);
+        }
+
+        message += `\nTanggal: ${date.format('DD MMM YYYY')}, ${date.format('HH:mm')} WIB\n`;
+        if (buyer_notes) {
+            message += `\n*Catatan Pembeli*\n\n_"${buyer_notes}"_\n`;
+        }
+        if (!withData) return `${message}\n_Data pembelian dikirim dalam file terpisah di bawah._`;
+
+        message += `\n*Data Pembelian*\n\n`;
+        message += items.map((item, index) =>
+            this._itemHeading(items, item, index) + htmlToWhatsApp(parseOrderData(item.orderData)).trim()).join('\n\n');
+        return message;
+    }
+
+    /**
+     * Cart screen and balance confirmation, in the order screen's style.
+     */
+    formatCartConfirmation({
+        lines, total, voucherCode = null, voucherDiscount = 0, buyerNotes = null,
+        confirmationQuestion = null, title = 'Rincian Pesanan'
+    }) {
+        const money = value => formatMoney(parseInt(value, 10));
+
+        let message = `> *${title}*\n\n`;
+        message += lines.map((line, index) => {
+            let block = `*${index + 1}. Produk:* ${line.productName || line.variantName}\n`;
+            if (line.productName) block += `*Variasi:* ${line.variantName}\n`;
+            block += `*Harga satuan:* ${money(line.price)}\n`;
+            block += `*Jumlah:* x${line.quantity} = ${money(line.price * line.quantity)}`;
+            if (line.available === false) {
+                block += line.stock > 0 ? `\n⚠️ Stok tinggal ${line.stock}, kurangi jumlahnya.` : '\n⚠️ Sudah tidak tersedia.';
+            }
+            return block;
+        }).join('\n\n');
+        message += '\n\n';
+
+        if (voucherCode && voucherDiscount > 0) {
+            message += `*Subtotal:* ${money(total + voucherDiscount)}\n`;
+            message += `*Voucher (${voucherCode}):* -${money(voucherDiscount)}\n`;
+        }
+        message += `*Total:* ${money(total)}\n`;
+        if (buyerNotes) message += `\n*Catatan Pembeli*\n_"${buyerNotes}"_\n`;
+
+        message += confirmationQuestion
+            ? `\n_${confirmationQuestion}_`
+            : `\n> Diperbarui pada ${moment().format('HH:mm:ss')} WIB`;
+        return message;
+    }
+
     /**
      * Format transaction expired message
      */

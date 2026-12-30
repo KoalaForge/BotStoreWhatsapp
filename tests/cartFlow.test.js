@@ -1,5 +1,7 @@
 process.env.BOT_TOKEN_ENCRYPTION_KEY = process.env.BOT_TOKEN_ENCRYPTION_KEY || 'a'.repeat(64);
 
+jest.mock('../src/utils/redisClient', () => ({ getRedisClient: async () => null }));
+jest.mock('../src/database/models/appStateModel', () => ({ findOne: jest.fn(() => ({ lean: async () => null })), findOneAndUpdate: jest.fn(), deleteOne: jest.fn() }));
 jest.mock('../src/services/cartCheckoutService', () => ({ quote: jest.fn(), claim: jest.fn(), release: jest.fn(), describe: jest.fn(), label: () => 'N a' }));
 jest.mock('../src/services/cartStockService', () => ({ settle: jest.fn(), scheduleCycle: jest.fn() }));
 jest.mock('../src/services/cartService', () => ({ subtract: jest.fn(), items: jest.fn() }));
@@ -17,6 +19,8 @@ jest.mock('../src/utils/deleteQrisMessage', () => ({ deleteQrisMessage: jest.fn(
 jest.mock('../src/repositories/TransactionRepository', () => ({ updateOne: jest.fn(), claimDelivery: jest.fn(), releaseDelivery: jest.fn(), completeDelivery: jest.fn(), findByTransactionId: jest.fn() }));
 jest.mock('../src/repositories/ProductVariantSnkRepository', () => ({ findByCodeVariant: jest.fn() }));
 jest.mock('../src/database/models/productVariantSnkModels', () => ({ findOne: jest.fn() }));
+jest.mock('../src/repositories/ProductVariantRepository', () => ({ findByCodeVariant: jest.fn(), findPlatformVariant: jest.fn() }));
+jest.mock('../src/repositories/BotUserRepository', () => ({ findByWhatsappId: jest.fn() }));
 jest.mock('../src/services/waProductDeliveryService', () => ({ sendRatingPrompt: jest.fn() }));
 jest.mock('../src/utils/waNotifications', () => ({ sendNotification: jest.fn(), sendFileNotification: jest.fn() }));
 
@@ -104,11 +108,11 @@ describe('paying', () => {
 });
 
 describe('delivery', () => {
-    test('sends every variant in one file and asks for one rating', async () => {
+    test('sends every variant and asks for one rating', async () => {
         await delivery.fulfil(sock, {}, paid, '2026-01-01 00:00:00');
 
-        const document = sock.sendMessage.mock.calls.map(c => c[1]).find(m => m.document);
-        for (const expected of ['acc-1', 'acc-2', 'acc-3', 'Netflix — a', 'Netflix — b']) expect(document.document.toString()).toContain(expected);
+        const { text } = sock.sendMessage.mock.calls[0][1];
+        for (const expected of ['acc-1', 'acc-2', 'acc-3', 'Netflix — a', 'Netflix — b']) expect(text).toContain(expected);
         expect(rating.sendRatingPrompt).toHaveBeenCalledTimes(1);
         expect(repo.completeDelivery).toHaveBeenCalledWith({}, 'TRX-1', 'token');
     });
