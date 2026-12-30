@@ -1,5 +1,6 @@
 process.env.BOT_TOKEN_ENCRYPTION_KEY = process.env.BOT_TOKEN_ENCRYPTION_KEY || 'a'.repeat(64);
 
+jest.mock('../src/services/payment/cryptoAvailabilityService', () => ({ isEnabledForOwner: jest.fn(async () => false) }));
 jest.mock('../src/services/voucherService', () => ({ validateAndApplyVoucher: jest.fn() }));
 jest.mock('../src/state/voucherState', () => ({
     getUserVoucherState: jest.fn(),

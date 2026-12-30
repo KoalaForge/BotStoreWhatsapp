@@ -1,6 +1,7 @@
 process.env.BOT_TOKEN_ENCRYPTION_KEY = process.env.BOT_TOKEN_ENCRYPTION_KEY || 'a'.repeat(64);
 
 const mockMode = { single: false };
+jest.mock('../src/services/payment/cryptoAvailabilityService', () => ({ isEnabledForOwner: jest.fn(async () => false) }));
 jest.mock('../src/services/modeService', () => ({
     isSingleMode: () => mockMode.single,
     isMultiMode: () => !mockMode.single

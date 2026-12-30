@@ -1,3 +1,4 @@
+jest.mock('../src/services/payment/cryptoAvailabilityService', () => ({ isEnabledForOwner: jest.fn(async () => false) }));
 jest.mock('../src/actions', () => ({
     showPesanan: jest.fn(async () => {}),
     payWithQris: jest.fn(async () => {}),

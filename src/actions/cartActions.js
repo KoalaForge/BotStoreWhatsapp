@@ -3,6 +3,7 @@ const cartService = require('../services/cartService');
 const cartPricingService = require('../services/cartPricingService');
 const checkout = require('../services/cartCheckoutService');
 const settingsService = require('../services/settingsService');
+const cryptoAvailabilityService = require('../services/payment/cryptoAvailabilityService');
 const screenState = require('../state/screenState');
 const voucherState = require('../state/voucherState');
 const { formatMoney } = require('../database/models/money');
@@ -35,11 +36,12 @@ function renderLine(line, index) {
 }
 
 /** Actions of the cart screen, numbered like the order menu. */
-function cartMenu({ payable, saldoEnabled, voucherCode }) {
+function cartMenu({ payable, saldoEnabled, cryptoEnabled, voucherCode }) {
     const actions = [];
     if (payable) {
         actions.push({ label: 'Bayar QRIS', action: 'qris' });
         if (saldoEnabled) actions.push({ label: 'Bayar Saldo', action: 'balance' });
+        if (cryptoEnabled) actions.push({ label: 'Bayar Crypto', action: 'crypto' });
         actions.push(voucherCode ? { label: 'Hapus Voucher', action: 'remove-voucher' } : { label: 'Voucher', action: 'voucher' });
     }
     actions.push({ label: 'Kosongkan Keranjang', action: 'clear' });
@@ -54,14 +56,16 @@ async function render(ctx) {
     }
 
     const { lines, total } = await cartPricingService.priceCart(ctx, items);
-    const [voucher, settings] = await Promise.all([
+    const [voucher, settings, cryptoEnabled] = await Promise.all([
         checkout.applyVoucher(ctx, lines.filter(line => line.available), total),
-        settingsService.getSettings(ctx)
+        settingsService.getSettings(ctx),
+        cryptoAvailabilityService.isEnabledForOwner(ctx.repositoryContext?.ownerId)
     ]);
     const menu = cartMenu({
         payable: total > 0 && lines.every(line => line.available),
         saldoEnabled: settings?.saldoEnabled !== false,
-        voucherCode: voucher.voucherCode
+        voucherCode: voucher.voucherCode,
+        cryptoEnabled
     });
     const text = [
         '🛒 *KERANJANG KAMU*',
@@ -149,6 +153,7 @@ async function select(ctx, number) {
     switch (screenState.getScreen(ctx.from)?.actionMap?.[number]) {
         case 'qris': return cartCheckout.payQris(ctx);
         case 'balance': return cartCheckout.reviewBalance(ctx);
+        case 'crypto': return cartCheckout.payCrypto(ctx);
         case 'voucher': return voucher(ctx);
         case 'remove-voucher':
             await voucherState.clearUserVoucherState(ctx.from);

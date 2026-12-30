@@ -561,6 +561,10 @@ async function handleOrderConfirm(ctx, userId, num, state) {
             await actions.payWithQris(ctx);
             return true;
 
+        case 'pay-with-crypto':
+            await actions.payWithQris(ctx, { gatewayType: 'wolvpay' });
+            return true;
+
         case 'pay-with-balance':
             screenState.setScreen(userId, 'PAY_BALANCE_CONFIRM', {
                 variantCode,

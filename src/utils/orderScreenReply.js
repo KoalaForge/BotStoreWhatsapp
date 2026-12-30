@@ -17,14 +17,14 @@ const { buildOrderMenu } = require('./choiceScreens');
  * @param {string|null} [o.buyerNotes]
  * @param {string|null} [o.banner]
  */
-async function replyOrderScreen(ctx, { data, menuText, saldoEnabled = true, voucherCode = null, buyerNotes = null, cartEnabled = false, banner = null }) {
+async function replyOrderScreen(ctx, { data, menuText, saldoEnabled = true, voucherCode = null, buyerNotes = null, cartEnabled = false, cryptoEnabled = false, banner = null }) {
     const sendText = () => (banner
         ? sendWithBanner(ctx, `${data}${menuText}`, banner)
         : ctx.reply(`${data}${menuText}`));
 
     if (!(await ctx.canUseInteractive?.())) return sendText();
 
-    const menu = buildOrderMenu({ saldoEnabled, voucherCode, buyerNotes, cartEnabled });
+    const menu = buildOrderMenu({ saldoEnabled, voucherCode, buyerNotes, cartEnabled, cryptoEnabled });
     return ctx.replyWithList(
         `${data}\n\n_Pilih aksi lewat tombol di bawah._`,
         'Pilih Aksi',

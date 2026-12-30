@@ -3,6 +3,7 @@ const buyerNotesState = require("../state/buyerNotesState");
 const settingsService = require("../services/settingsService");
 const messageFormatter = require("../utils/waMessageFormatter");
 const { buildOrderMenuText } = require("../utils/orderMenuText");
+const cryptoAvailabilityService = require('../services/payment/cryptoAvailabilityService');
 const productRepository = require("../repositories/ProductRepository");
 const productVariantRepository = require("../repositories/ProductVariantRepository");
 const screenState = require('../state/screenState');
@@ -28,6 +29,7 @@ async function cancelPayBalance(ctx) {
         ]);
         const { voucherCode, voucherDiscount, totalPrice } = voucherDetails;
         const saldoEnabled = settings?.saldoEnabled !== false;
+        const cryptoEnabled = await cryptoAvailabilityService.isEnabledForOwner(ctx.repositoryContext?.ownerId);
 
         // Code-first lookup: prefer codes persisted in screenState — name alone
         // is ambiguous when multiple products share a variant name.
@@ -67,7 +69,7 @@ async function cancelPayBalance(ctx) {
             buyerNotes: buyerNotes
         });
 
-        const { menuText, actionMap } = buildOrderMenuText({ saldoEnabled, voucherCode, buyerNotes });
+        const { menuText, actionMap } = buildOrderMenuText({ saldoEnabled, cryptoEnabled, voucherCode, buyerNotes });
 
         if (!ctx.session) ctx.session = {};
         ctx.session.lastOrderMessage = data;
@@ -79,7 +81,7 @@ async function cancelPayBalance(ctx) {
             orderMessage: data
         });
 
-        await replyOrderScreen(ctx, { data, menuText, saldoEnabled, voucherCode, buyerNotes });
+        await replyOrderScreen(ctx, { data, menuText, saldoEnabled, cryptoEnabled, voucherCode, buyerNotes });
 
     } catch (err) {
         console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]:`, {

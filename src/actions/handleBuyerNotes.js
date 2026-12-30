@@ -3,6 +3,7 @@ const { orderLadderTiers } = require('../utils/tierLadder');
 const voucherState = require('../state/voucherState');
 const settingsService = require('../services/settingsService');
 const { buildOrderMenuText } = require('../utils/orderMenuText');
+const cryptoAvailabilityService = require('../services/payment/cryptoAvailabilityService');
 const messageFormatter = require('../utils/waMessageFormatter');
 const orderService = require('../services/orderService');
 const { resolveVariantContext } = require('./showPesanan');
@@ -64,6 +65,7 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
     const resellerContext = isReseller ? { markupPerUnit, quantity: orderQuantity } : null;
     const voucherDetails = await orderService.getVoucherDetails(userId, subtotal, resellerContext);
     const saldoEnabled = settings?.saldoEnabled !== false;
+    const cryptoEnabled = await cryptoAvailabilityService.isEnabledForOwner(ctx.repositoryContext?.ownerId);
     const tierHint = (applicableTier || nextTier)
         ? { applicableTier, nextTier, allTiers: orderLadderTiers(ctx, variant, isReseller) }
         : null;
@@ -86,6 +88,7 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
 
     const { menuText, actionMap } = buildOrderMenuText({
         saldoEnabled,
+        cryptoEnabled,
         voucherCode: voucherDetails.voucherCode,
         buyerNotes
     });
@@ -99,7 +102,7 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
     });
 
     await replyOrderScreen(ctx, {
-        data, menuText, saldoEnabled, voucherCode: voucherDetails.voucherCode, buyerNotes
+        data, menuText, saldoEnabled, cryptoEnabled, voucherCode: voucherDetails.voucherCode, buyerNotes
     });
 }
 

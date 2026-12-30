@@ -10,6 +10,7 @@ const voucherState = require("../state/voucherState");
 const resellerService = require("../services/resellerService");
 const buyerNotesState = require("../state/buyerNotesState");
 const { buildOrderMenuText } = require("../utils/orderMenuText");
+const cryptoAvailabilityService = require('../services/payment/cryptoAvailabilityService');
 const settingsService = require("../services/settingsService");
 const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
@@ -98,6 +99,7 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
         ]);
         const { voucherCode, voucherDiscount, isCapped, totalPrice } = voucherDetails;
         const saldoEnabled = settings?.saldoEnabled !== false;
+        const cryptoEnabled = await cryptoAvailabilityService.isEnabledForOwner(ctx.repositoryContext?.ownerId);
 
         const displayVariantName = resellerOrder?.displayName || variant.name;
         const productName = product?.name || '';
@@ -122,7 +124,7 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
             flashSale
         });
 
-        const { menuText, actionMap } = buildOrderMenuText({ saldoEnabled, voucherCode, buyerNotes });
+        const { menuText, actionMap } = buildOrderMenuText({ saldoEnabled, cryptoEnabled, voucherCode, buyerNotes });
 
         await voucherState.updateUserVoucherState(userId, { variantCode, orderAmount: subtotal });
 
@@ -136,7 +138,7 @@ async function plusMinesStockProduct(ctx, variantCode, newQuantity) {
         });
 
         const banner = resolveBanner(settings);
-        await replyOrderScreen(ctx, { data, menuText, saldoEnabled, voucherCode, buyerNotes, banner });
+        await replyOrderScreen(ctx, { data, menuText, saldoEnabled, cryptoEnabled, voucherCode, buyerNotes, banner });
     } catch (err) {
         console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]:`, {
             userId: ctx.from,

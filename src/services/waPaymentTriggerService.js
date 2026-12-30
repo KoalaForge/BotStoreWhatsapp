@@ -19,7 +19,7 @@ const orderService = require('./orderService');
 const cartStockService = require('./cartStockService');
 const orderTransactionItemService = require('./orderTransactionItemService');
 const transactionItemsHelper = require('../utils/transactionItemsHelper');
-const gatewayResolverService = require('./payment/GatewayResolverService');
+const { resolveCollectingGateway } = require('./payment/settlementGateway');
 const modeService = require('./modeService');
 const { deliverTransaction } = require('./waTransactionDeliveryService');
 const { resolveSettlementRepair } = require('./settlementRepair');
@@ -57,7 +57,7 @@ class WaPaymentTriggerService {
 
         let useOwnCredentials = false;
         try {
-            const resolved = await gatewayResolverService.resolveGateway(transaction.ownerId);
+            const resolved = await resolveCollectingGateway(transaction.ownerId, transaction.payment_method_code);
             useOwnCredentials = !!resolved.useOwnCredentials;
         } catch (resolveErr) {
             console.warn(clc.yellow.bold('[ API WARN ]') + ` Settlement backfill skipped for ${transaction.transactionId}: gateway resolve failed — ${resolveErr.message}`);
@@ -96,7 +96,7 @@ class WaPaymentTriggerService {
         }
 
         const context = await repositoryContext.createContext(transaction.botId, transaction.ownerId);
-        const { useOwnCredentials } = await gatewayResolverService.resolveGateway(transaction.ownerId);
+        const { useOwnCredentials } = await resolveCollectingGateway(transaction.ownerId, transaction.payment_method_code);
         await transactionService.markTransactionSuccess(context, transaction.transactionId, paidDate, useOwnCredentials, !transaction.cart_lines?.length);
         return true;
     }

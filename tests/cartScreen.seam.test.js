@@ -1,9 +1,10 @@
 process.env.BOT_TOKEN_ENCRYPTION_KEY = process.env.BOT_TOKEN_ENCRYPTION_KEY || 'a'.repeat(64);
 
+jest.mock('../src/services/payment/cryptoAvailabilityService', () => ({ isEnabledForOwner: jest.fn(async () => false) }));
 jest.mock('../src/services/cartService', () => ({ items: jest.fn(), set: jest.fn(async () => ({ ok: true })), clear: jest.fn(), add: jest.fn() }));
 jest.mock('../src/services/cartPricingService', () => ({ priceCart: jest.fn(), resolveLine: jest.fn() }));
 jest.mock('../src/services/cartCheckoutService', () => ({ applyVoucher: jest.fn(), quote: jest.fn() }));
-jest.mock('../src/actions/cartCheckout', () => ({ payQris: jest.fn(), reviewBalance: jest.fn(), confirmBalance: jest.fn() }));
+jest.mock('../src/actions/cartCheckout', () => ({ payQris: jest.fn(), payCrypto: jest.fn(), reviewBalance: jest.fn(), confirmBalance: jest.fn() }));
 jest.mock('../src/services/settingsService', () => ({ getSettings: jest.fn() }));
 jest.mock('../src/state/voucherState', () => ({ clearUserVoucherState: jest.fn(), updateUserVoucherState: jest.fn() }));
 jest.mock('../src/utils/replyMaybeButtons', () => ({ replyMaybeButtons: jest.fn(async (ctx, text) => ctx.reply(text)) }));
@@ -58,4 +59,12 @@ test('stays closed while the shop has it off', async () => {
 
     expect(ctx.reply).toHaveBeenCalledWith('Keranjang tidak tersedia.');
     expect(cartService.items).not.toHaveBeenCalled();
+});
+
+test('the cart offers crypto when the shop has it on', async () => {
+    require('../src/services/payment/cryptoAvailabilityService').isEnabledForOwner.mockResolvedValueOnce(true);
+    const ctx = context();
+    await cart.show(ctx);
+
+    expect(ctx.reply.mock.calls.at(-1)[0]).toContain('Bayar Crypto');
 });

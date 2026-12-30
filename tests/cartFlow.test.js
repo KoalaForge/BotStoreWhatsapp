@@ -6,7 +6,7 @@ jest.mock('../src/services/cartService', () => ({ subtract: jest.fn(), items: je
 jest.mock('../src/services/transactionService', () => ({ getPendingTransaction: jest.fn(), getUserBalance: jest.fn(), deductBalance: jest.fn(), topUpBalance: jest.fn(), generateTransactionId: jest.fn(), createTransaction: jest.fn(), cancelTransaction: jest.fn() }));
 jest.mock('../src/services/orderTransactionItemService', () => ({ createTransactionItems: jest.fn(), getTransactionItems: jest.fn() }));
 jest.mock('../src/services/ownerBalanceService', () => ({ validateResellerBalance: jest.fn(), deductForPurchase: jest.fn(), refundForCancelledOrder: jest.fn() }));
-jest.mock('../src/services/payment/GatewayResolverService', () => ({ resolveGateway: jest.fn() }));
+jest.mock('../src/services/payment/GatewayResolverService', () => ({ resolveGateway: jest.fn(), resolveGatewayByType: jest.fn() }));
 jest.mock('../src/services/settingsService', () => ({ getSettings: jest.fn() }));
 jest.mock('../src/services/qrisService', () => ({ generateProductQRIS: jest.fn() }));
 jest.mock('../src/services/modeService', () => ({ isMultiMode: () => true, isSingleMode: () => false }));
@@ -127,5 +127,22 @@ describe('delivery', () => {
 
         expect(repo.releaseDelivery).toHaveBeenCalledWith({}, 'TRX-1', 'token');
         expect(notify.sendNotification).toHaveBeenCalledTimes(alerts);
+    });
+});
+
+describe('crypto', () => {
+    test('holds the stock for as long as the invoice and asks the crypto gateway', async () => {
+        const qris = require('../src/services/qrisService');
+        checkout.quote.mockResolvedValue({ ...order, resellerCost: 700 });
+        gateway.resolveGatewayByType.mockResolvedValue({ useOwnCredentials: false });
+        qris.generateProductQRIS.mockResolvedValue({ qrisImage: Buffer.from('x'), messageText: 'pay', transactionId: 'TRX-C', finalAmount: 1000, paymentMethodCode: 'wolvpay-usdt-bep20' });
+        const started = Date.now();
+
+        await pay.payCrypto(context());
+
+        expect(gateway.resolveGatewayByType).toHaveBeenCalledWith('o1', 'wolvpay');
+        expect(owner.deductForPurchase).not.toHaveBeenCalled();
+        expect(checkout.claim.mock.calls[0][2].expiresAt.getTime() - started).toBeGreaterThan(23 * 3600 * 1000);
+        expect(qris.generateProductQRIS).toHaveBeenCalledWith(expect.objectContaining({ gatewayType: 'wolvpay' }));
     });
 });

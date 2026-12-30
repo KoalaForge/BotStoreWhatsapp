@@ -4,7 +4,7 @@ const checkout = require('../services/cartCheckoutService');
 const cartStockService = require('../services/cartStockService');
 const cartDeliveryService = require('../services/cartDeliveryService');
 const ownerBalanceService = require('../services/ownerBalanceService');
-const gatewayResolverService = require('../services/payment/GatewayResolverService');
+const { resolveCollectingGateway } = require('../services/payment/settlementGateway');
 const settingsService = require('../services/settingsService');
 const transactionService = require('../services/transactionService');
 const orderTransactionItemService = require('../services/orderTransactionItemService');
@@ -21,6 +21,8 @@ const { buildPayConfirmButtons } = require('../utils/choiceScreens');
 const { numberedPickId } = require('../utils/callbackIds');
 
 const HOLD_MS = 6 * 60 * 1000;
+// A crypto invoice stays payable for hours, so its stock is held as long
+const CRYPTO_HOLD_MS = 24 * 60 * 60 * 1000;
 const ownerOf = ctx => ctx.repositoryContext?.ownerId;
 
 const logError = (where, err) => console.error(`[ ERROR ] [${moment().format('YYYY-MM-DD HH:mm:ss')}]: ${where}: ${err.message}`);
@@ -72,23 +74,24 @@ const takeWholesale = (ctx, quote, transactionId) => ownerBalanceService.deductF
     { transactionId, description: `Pembelian stok keranjang ${transactionId}` }
 );
 
-async function payQris(ctx) {
+async function payWithGateway(ctx, gatewayType) {
     let claimed = null;
     try {
         const ready = await payableQuote(ctx);
         if (!ready) return;
         const { quote } = ready;
         const ownerPays = quote.resellerCost > 0
-            && (await gatewayResolverService.resolveGateway(ownerOf(ctx))).useOwnCredentials;
+            && (await resolveCollectingGateway(ownerOf(ctx), gatewayType)).useOwnCredentials;
         if (ownerPays && !await ownerCanCover(ctx, quote)) return;
 
         const held = await checkout.claim(ctx, quote, {
-            token: randomUUID(), transactionId: null, orderItemId: null, expiresAt: new Date(Date.now() + HOLD_MS)
+            token: randomUUID(), transactionId: null, orderItemId: null,
+            expiresAt: new Date(Date.now() + (gatewayType === 'wolvpay' ? CRYPTO_HOLD_MS : HOLD_MS))
         });
         if (!held.ok) return await ctx.reply(held.message);
         claimed = held.claimed;
 
-        await ctx.reply('⏳ Membuat pembayaran...');
+        await ctx.reply(gatewayType ? '⏳ Membuat invoice crypto...' : '⏳ Membuat pembayaran...');
         const payment = await qrisService.generateProductQRIS({
             ctx,
             totalAmount: quote.total,
@@ -97,7 +100,8 @@ async function payQris(ctx) {
             productName: `Keranjang (${quote.lines.length} produk)`,
             cartLines: quote.lines.map(line => `• ${checkout.label(line)} × ${line.quantity} = ${formatMoney(line.price * line.quantity)}`).join('\n'),
             voucherCode: quote.voucherCode,
-            voucherDiscount: quote.voucherDiscount
+            voucherDiscount: quote.voucherDiscount,
+            gatewayType
         });
 
         const image = typeof payment.qrisImage === 'string' && !/^https?:\/\//i.test(payment.qrisImage)
@@ -267,4 +271,9 @@ async function confirmBalance(ctx) {
     }
 }
 
-module.exports = { payQris, reviewBalance, confirmBalance };
+module.exports = {
+    payQris: ctx => payWithGateway(ctx, null),
+    payCrypto: ctx => payWithGateway(ctx, 'wolvpay'),
+    reviewBalance,
+    confirmBalance
+};

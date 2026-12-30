@@ -10,7 +10,7 @@ const repositoryContext = require('./src/services/repositoryContext');
 const qrisService = require('./src/services/qrisService');
 const transactionService = require('./src/services/transactionService');
 const waPaymentTriggerService = require('./src/services/waPaymentTriggerService');
-const gatewayResolverService = require('./src/services/payment/GatewayResolverService');
+const { resolveCollectingGateway } = require('./src/services/payment/settlementGateway');
 const transactionItemsHelper = require('./src/utils/transactionItemsHelper');
 const orderTransactionItemService = require('./src/services/orderTransactionItemService');
 const orderService = require('./src/services/orderService');
@@ -146,7 +146,7 @@ async function detectPaymentAndDeliver(sock, context, transaction, statusData) {
                 transaction.transactionId, paymentDate, null, { markDelivered: true }
             );
         } else {
-            const { useOwnCredentials } = await gatewayResolverService.resolveGateway(transaction.ownerId);
+            const { useOwnCredentials } = await resolveCollectingGateway(transaction.ownerId, transaction.payment_method_code);
             await transactionService.markTransactionSuccess(context, transaction.transactionId, paymentDate, useOwnCredentials, !transaction.cart_lines?.length);
         }
     }
@@ -385,9 +385,13 @@ async function ProcessingTransaction(sock, botId = null, opts = {}) {
         let pollableTransactions;
         let webhookOnlyTransactions;
 
+        // Unpaid crypto is only ever confirmed by koalabotbe's webhook: asking a QRIS
+        // gateway about it could match someone else's payment of the same amount
+        const isUnpaidCrypto = t => !t.isSuccess && String(t.payment_method_code || '').startsWith('wolvpay');
+
         if (modeService.isSingleMode()) {
-            pollableTransactions = pendingTransactions;
-            webhookOnlyTransactions = [];
+            pollableTransactions = pendingTransactions.filter(t => !isUnpaidCrypto(t));
+            webhookOnlyTransactions = pendingTransactions.filter(isUnpaidCrypto);
         } else {
             const uniqueCodes = [...new Set(pendingTransactions.map(t => t.payment_method_code).filter(Boolean))];
             const webhookOnlyCodes = await resolveWebhookOnlyCodes(uniqueCodes);
@@ -396,7 +400,7 @@ async function ProcessingTransaction(sock, botId = null, opts = {}) {
             webhookOnlyTransactions = [];
 
             for (const t of pendingTransactions) {
-                if (webhookOnlyCodes.has(t.payment_method_code) && !t.isSuccess) {
+                if (isUnpaidCrypto(t) || (webhookOnlyCodes.has(t.payment_method_code) && !t.isSuccess)) {
                     webhookOnlyTransactions.push(t);
                 } else {
                     pollableTransactions.push(t);

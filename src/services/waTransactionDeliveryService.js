@@ -24,7 +24,7 @@ const repositoryContext = require('./repositoryContext');
 
 const transactionService = require('./transactionService');
 const modeService = require('./modeService');
-const gatewayResolverService = require('./payment/GatewayResolverService');
+const { resolveCollectingGateway } = require('./payment/settlementGateway');
 const ownerBalanceService = require('./ownerBalanceService');
 const voucherService = require('./voucherService');
 const voucherState = require('../state/voucherState');
@@ -126,7 +126,7 @@ async function deductOwnerBalanceIfNeeded(context, transaction, compatData, disp
     if (!transaction.is_reseller_order) return null;
     if (transaction.balance_deducted) return null;
 
-    const { useOwnCredentials } = await gatewayResolverService.resolveGateway(transaction.ownerId);
+    const { useOwnCredentials } = await resolveCollectingGateway(transaction.ownerId, transaction.payment_method_code);
     if (!useOwnCredentials) return null;
 
     const item = compatData.items?.[0];

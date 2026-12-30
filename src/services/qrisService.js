@@ -20,7 +20,11 @@ class QRISService {
      * @returns {Promise<{gateway: BasePaymentGateway, feeConfig: Object|null, paymentMethodCode: string}>}
      * @private
      */
-    async _resolvePaymentGateway(ctx = null) {
+    async _resolvePaymentGateway(ctx = null, gatewayType = null) {
+        if (gatewayType) {
+            return await gatewayResolverService.resolveGatewayByType(ctx?.repositoryContext?.ownerId ?? null, gatewayType);
+        }
+
         if (modeService.isSingleMode()) {
             return this._envFallback();
         }
@@ -323,14 +327,22 @@ class QRISService {
     /**
      * Generate QRIS for product purchase
      */
-    async generateProductQRIS({ ctx, totalAmount, orderAmount, price, productName, cartLines = null, fee = 0, voucherCode = null, voucherDiscount = 0 }) {
+    async generateProductQRIS({ ctx, totalAmount, orderAmount, price, productName, cartLines = null, fee = 0, voucherCode = null, voucherDiscount = 0, gatewayType = null }) {
         const userId = ctx.from;
         const uniqCode = await transactionService.generateTransactionId('product', ctx);
 
-        const { gateway: paymentGateway, feeConfig, paymentMethodCode } = await this._resolvePaymentGateway(ctx);
+        const { gateway: paymentGateway, feeConfig, paymentMethodCode } = await this._resolvePaymentGateway(ctx, gatewayType);
         this._validateAmount(totalAmount, feeConfig);
+        // Resolution falls back to the default gateway when crypto is not configured
+        if (gatewayType && paymentGateway.getName() !== 'WolvPay') {
+            throw new Error('Pembayaran crypto sedang tidak tersedia.');
+        }
 
-        const { fee: gatewayFee, totalAmount: finalAmount, customerPays, feeDisplay } = await this._calculateGatewayFee(totalAmount, paymentGateway, ctx, feeConfig);
+        // Crypto adds its own charge on top of what the buyer sends, inside the gateway
+        const isCrypto = gatewayType === 'wolvpay';
+        const { fee: gatewayFee, customerPays, feeDisplay } = isCrypto
+            ? { fee: 0, customerPays: totalAmount, feeDisplay: null }
+            : await this._calculateGatewayFee(totalAmount, paymentGateway, ctx, feeConfig);
 
         const qrisAmount = paymentGateway.usesBaseAmount ? totalAmount : customerPays;
 
@@ -358,6 +370,7 @@ class QRISService {
             .toLocaleTimeString("en-US", { timeZone: "Asia/Jakarta", hour12: false })
             .slice(0, 5);
 
+        const markup = isCrypto ? qrisResult.markupAmount ?? 0 : 0;
         const messageText = this._formatProductQRISMessage({
             cartLines,
             productName,
@@ -368,8 +381,8 @@ class QRISService {
             formattedTime,
             voucherCode,
             voucherDiscount,
-            gatewayFee,
-            customerPays,
+            gatewayFee: isCrypto ? markup : gatewayFee,
+            customerPays: customerPays + markup,
             feeDisplay,
             payment: qrisResult
         });
@@ -383,7 +396,7 @@ class QRISService {
             gatewayFee,
             finalAmount: paymentGateway.usesBaseAmount ? totalAmount : customerPays,
             // Who really paid the fee: the buyer only does when the QR amount carries it
-            feePaidBy: qrisAmount === totalAmount ? 'merchant' : 'customer',
+            feePaidBy: !isCrypto && qrisAmount === totalAmount ? 'merchant' : 'customer',
             paymentMethodCode,
             gatewayReference: qrisResult.reference ?? qrisResult.raw?.data?.reference ?? qrisResult.raw?.data?.qris_id ?? null,
             expiresAt: expirationTime,
@@ -521,6 +534,12 @@ class QRISService {
     }
 
     _formatPaymentInstruction(payment, formattedTime) {
+        // Crypto: the exact amount and the address replace the QRIS wording
+        if (payment?.coinAddress) {
+            const coin = payment.coin === 'bep20_usdt' ? 'USDT (BEP20)' : payment.coin;
+            return `*Jumlah dikirim:* \`${payment.coinAmount}\` ${coin}\n*Alamat wallet:*\n\`${payment.coinAddress}\`\n\n`
+                + '⚠️ Kirim *tepat* sejumlah di atas ke alamat tersebut. Jumlah yang kurang tidak diproses otomatis.\n';
+        }
         // Channels with no QR at all (e.g. AutoGoPay OVO) hand back a
         // pre-built transfer instruction string instead of qrString/qrUrl —
         // the generic "scan the QRIS above" notice below is actively wrong

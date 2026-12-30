@@ -28,12 +28,15 @@
  * @param {string|null} [opts.buyerNotes=null]
  * @returns {Array<{label: string, action: string}>}
  */
-function buildOrderMenuItems({ saldoEnabled = true, voucherCode = null, buyerNotes = null, cartEnabled = false } = {}) {
+function buildOrderMenuItems({ saldoEnabled = true, voucherCode = null, buyerNotes = null, cartEnabled = false, cryptoEnabled = false } = {}) {
     const items = [];
 
     items.push({ label: 'Bayar QRIS', action: 'pay-with-qris' });
     if (saldoEnabled) {
         items.push({ label: 'Bayar Saldo', action: 'pay-with-balance' });
+    }
+    if (cryptoEnabled) {
+        items.push({ label: 'Bayar Crypto', action: 'pay-with-crypto' });
     }
     items.push({ label: 'Ubah Jumlah', action: 'change-quantity' });
     if (cartEnabled) {

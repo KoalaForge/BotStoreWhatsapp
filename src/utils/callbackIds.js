@@ -12,6 +12,7 @@
 const ORDER_CALLBACKS = {
     'pay-with-qris': 'order:qris',
     'pay-with-balance': 'order:saldo',
+    'pay-with-crypto': 'order:crypto',
     'change-quantity': 'order:qty',
     'apply-voucher': 'order:voucher',
     'remove-voucher': 'order:voucher',

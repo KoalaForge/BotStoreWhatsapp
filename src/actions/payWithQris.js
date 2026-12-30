@@ -5,7 +5,7 @@ const orderTransactionItemService = require("../services/orderTransactionItemSer
 const ownerBalanceService = require("../services/ownerBalanceService");
 const resellerState = require("../state/resellerState");
 const buyerNotesState = require("../state/buyerNotesState");
-const gatewayResolverService = require("../services/payment/GatewayResolverService");
+const { resolveCollectingGateway } = require('../services/payment/settlementGateway');
 const moment = require("moment-timezone");
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
 const { getMessageText } = require('../utils/messageContext');
@@ -15,7 +15,12 @@ const flashSaleCheckout = require('../utils/flashSaleCheckout');
 const { checkShownPrice } = flashSaleCheckout;
 const { randomUUID } = require('crypto');
 
-async function payWithQris(ctx) {
+/**
+ * @param {Object} ctx - WaCtx
+ * @param {Object} [options]
+ * @param {string|null} [options.gatewayType] - 'wolvpay' for crypto; default is the shop's QRIS gateway
+ */
+async function payWithQris(ctx, { gatewayType = null } = {}) {
     // Tracks stock claimed before QRIS gen — restored on any post-claim failure
     let claimedStockItems = null;
     // Flash quota held by this handler until the order items are persisted
@@ -72,6 +77,7 @@ async function payWithQris(ctx) {
 
         // Owner balance pre-check for reseller orders with own credentials
         const balanceValidation = await validateResellerBalanceIfNeeded(ctx, {
+            gatewayType,
             isResellerOrder,
             ownerId: ctx.repositoryContext?.ownerId,
             effectivePrice,
@@ -96,7 +102,8 @@ async function payWithQris(ctx) {
             token: randomUUID(),
             transactionId: null,
             orderItemId: null,
-            expiresAt: new Date(Date.now() + (6 * 60 * 1000))
+            // A crypto invoice stays payable for hours, so its stock is held as long
+            expiresAt: new Date(Date.now() + (gatewayType === 'wolvpay' ? 24 * 60 : 6) * 60 * 1000)
         };
 
         // CLAIM STOCK ATOMICALLY BEFORE generating QRIS.
@@ -140,7 +147,7 @@ async function payWithQris(ctx) {
         }
         claimedFlashQuota = quotaResult.claimed;
 
-        await ctx.reply("⏳ Membuat pembayaran...");
+        await ctx.reply(gatewayType ? '⏳ Membuat invoice crypto...' : "⏳ Membuat pembayaran...");
 
         // Generate QRIS for product purchase (includes gateway fee calculation)
         const { qrisImage, transactionId, messageText: qrisMessage, formattedDate, formattedDateFile, gatewayFee, feePaidBy, finalAmount, paymentMethodCode, gatewayReference, expiresAt } =
@@ -150,6 +157,7 @@ async function payWithQris(ctx) {
                 orderAmount,
                 price: effectivePrice,
                 productName,
+                gatewayType,
                 voucherCode,
                 voucherDiscount
             });
@@ -290,12 +298,12 @@ function resolveImageBuffer(qrisImage) {
  * @param {number} params.orderAmount - Quantity ordered
  * @returns {Promise<{ok: boolean, message?: string}>}
  */
-async function validateResellerBalanceIfNeeded(ctx, { isResellerOrder, ownerId, effectivePrice, markupPerUnit, orderAmount }) {
+async function validateResellerBalanceIfNeeded(ctx, { gatewayType, isResellerOrder, ownerId, effectivePrice, markupPerUnit, orderAmount }) {
     if (!isResellerOrder) {
         return { ok: true };
     }
 
-    const { useOwnCredentials } = await gatewayResolverService.resolveGateway(ownerId);
+    const { useOwnCredentials } = await resolveCollectingGateway(ownerId, gatewayType);
     if (!useOwnCredentials) {
         return { ok: true };
     }

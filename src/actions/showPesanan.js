@@ -10,6 +10,7 @@ const voucherState = require("../state/voucherState");
 const buyerNotesState = require("../state/buyerNotesState");
 const { buildOrderMenuText } = require("../utils/orderMenuText");
 const settingsService = require("../services/settingsService");
+const cryptoAvailabilityService = require('../services/payment/cryptoAvailabilityService');
 const screenState = require('../state/screenState');
 const moment = require('moment-timezone');
 const { sanitizeErrorMessage } = require('../utils/errorSanitizer');
@@ -185,6 +186,7 @@ async function prepareOrder(ctx, quantity = 1) {
     const { voucherCode, voucherDiscount, isCapped, totalPrice } = voucherDetails;
     const saldoEnabled = settings?.saldoEnabled !== false;
     const cartEnabled = settings?.cartEnabled === true && !ctx.isGroup;
+    const cryptoEnabled = await cryptoAvailabilityService.isEnabledForOwner(ctx.repositoryContext?.ownerId);
 
     const tierHint = (applicableTier || nextTier)
         ? { applicableTier, nextTier, allTiers: orderLadderTiers(ctx, variant, isReseller) }
@@ -214,7 +216,8 @@ async function prepareOrder(ctx, quantity = 1) {
         saldoEnabled,
         voucherCode,
         buyerNotes,
-        cartEnabled
+        cartEnabled,
+        cryptoEnabled
     });
 
     await voucherState.updateUserVoucherState(userId, {
@@ -250,7 +253,7 @@ async function prepareOrder(ctx, quantity = 1) {
 
     return {
         data, menuText, variantCode: variantValue, productCode: product.code, banner,
-        saldoEnabled, voucherCode, buyerNotes, cartEnabled
+        saldoEnabled, voucherCode, buyerNotes, cartEnabled, cryptoEnabled
     };
 }
 
