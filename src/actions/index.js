@@ -31,6 +31,8 @@ const voucherActions = {
     handleRemoveVoucher
 };
 
+const cart = require('./cartActions');
+
 // Buyer notes actions
 const handleBuyerNotes = require('./handleBuyerNotes');
 
@@ -48,6 +50,7 @@ handleFlashSaleList,
     handleProductRating,
     voucherActions,
     handleBuyerNotes,
+    cart,
 
     // Payment actions
     payWithQris,

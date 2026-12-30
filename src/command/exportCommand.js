@@ -79,6 +79,7 @@ const setTopupPrefix = require('./privateCommand/setTopupPrefix');
 const setFee = require('./privateCommand/setFee');
 const { toggleSaldo, toggleWelcome, toggleRating } = require('./privateCommand/toggleFeature');
 const toggleFlashSale = require('./privateCommand/toggleFlashSale');
+const toggleCart = require('./privateCommand/toggleCart');
 const toggleWhitelist = require('./privateCommand/toggleWhitelist');
 const { listWhitelist, approveWhitelist, rejectWhitelist } = require('./privateCommand/whitelistAdmin');
 const caraWhitelist = require('./helpCommand/caraWhitelist');
@@ -237,6 +238,7 @@ module.exports = {
     toggleWelcome,
     toggleRating,
     toggleFlashSale,
+    toggleCart,
     flashSaleCommand,
     toggleWhitelist,
     listWhitelist,

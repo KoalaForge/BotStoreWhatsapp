@@ -323,7 +323,7 @@ class QRISService {
     /**
      * Generate QRIS for product purchase
      */
-    async generateProductQRIS({ ctx, totalAmount, orderAmount, price, productName, fee = 0, voucherCode = null, voucherDiscount = 0 }) {
+    async generateProductQRIS({ ctx, totalAmount, orderAmount, price, productName, cartLines = null, fee = 0, voucherCode = null, voucherDiscount = 0 }) {
         const userId = ctx.from;
         const uniqCode = await transactionService.generateTransactionId('product', ctx);
 
@@ -359,6 +359,7 @@ class QRISService {
             .slice(0, 5);
 
         const messageText = this._formatProductQRISMessage({
+            cartLines,
             productName,
             price,
             uniqCode,
@@ -483,10 +484,10 @@ class QRISService {
      * Format product QRIS message (WhatsApp markdown)
      * @private
      */
-    _formatProductQRISMessage({ productName, price, uniqCode, orderAmount, totalAmount, formattedTime, voucherCode = null, voucherDiscount = 0, gatewayFee = 0, customerPays = null, feeDisplay = null, payment = null }) {
+    _formatProductQRISMessage({ cartLines = null, productName, price, uniqCode, orderAmount, totalAmount, formattedTime, voucherCode = null, voucherDiscount = 0, gatewayFee = 0, customerPays = null, feeDisplay = null, payment = null }) {
         let text = `> *Pesanan Dikonfirmasi*\n\n`;
         text += `*Produk:* "${productName}"\n`;
-        text += `*Harga:* Rp ${parseInt(price).toLocaleString('id-ID')}\n`;
+        text += cartLines ? `${cartLines}\n` : `*Harga:* Rp ${parseInt(price).toLocaleString('id-ID')}\n`;
         text += `*ID Transaksi:* \`${uniqCode}\`\n`;
         text += `*Jumlah:* ${orderAmount}x\n`;
 

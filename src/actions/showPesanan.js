@@ -184,6 +184,7 @@ async function prepareOrder(ctx, quantity = 1) {
     ]);
     const { voucherCode, voucherDiscount, isCapped, totalPrice } = voucherDetails;
     const saldoEnabled = settings?.saldoEnabled !== false;
+    const cartEnabled = settings?.cartEnabled === true && !ctx.isGroup;
 
     const tierHint = (applicableTier || nextTier)
         ? { applicableTier, nextTier, allTiers: orderLadderTiers(ctx, variant, isReseller) }
@@ -212,12 +213,14 @@ async function prepareOrder(ctx, quantity = 1) {
     const { menuText, actionMap } = buildOrderMenuText({
         saldoEnabled,
         voucherCode,
-        buyerNotes
+        buyerNotes,
+        cartEnabled
     });
 
     await voucherState.updateUserVoucherState(userId, {
         variantCode: variantValue,
-        orderAmount: subtotal
+        orderAmount: subtotal,
+        forCart: false
     });
 
     screenState.setScreen(userId, 'ORDER_CONFIRM', {
@@ -247,7 +250,7 @@ async function prepareOrder(ctx, quantity = 1) {
 
     return {
         data, menuText, variantCode: variantValue, productCode: product.code, banner,
-        saldoEnabled, voucherCode, buyerNotes
+        saldoEnabled, voucherCode, buyerNotes, cartEnabled
     };
 }
 

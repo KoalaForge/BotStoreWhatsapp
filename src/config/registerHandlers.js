@@ -235,6 +235,22 @@ function registerHandlers(router) {
             if (await actions.handleFlashSaleList.handleFlashSaleNav(ctx, userId, lower, flashState)) return;
         }
 
+        // --- Cart ---
+        if (lower === 'keranjang') {
+            await actions.cart.show(ctx);
+            return;
+        }
+        const cartEdit = lower.match(/^(ubah|hapus)\s+(\d+)(?:\s+(\d+))?$/);
+        if (cartEdit && screenState.getScreen(userId)?.screen === 'CART') {
+            const [, verb, number, quantity] = cartEdit;
+            if (verb === 'ubah' && quantity === undefined) {
+                await ctx.reply('Contoh: `ubah 1 3`');
+                return;
+            }
+            await actions.cart.changeLine(ctx, Number(number), verb === 'hapus' ? 0 : Number(quantity));
+            return;
+        }
+
         // --- "voucher" / "voucher KODE" ---
         const voucherText = text.match(/^vouchers?(?:\s+(\S+))?$/i);
         if (voucherText) {
@@ -355,6 +371,10 @@ function registerHandlers(router) {
  */
 async function handleVoucherText(ctx, userId, code) {
     const state = screenState.getScreen(userId);
+    if (state?.screen === 'CART') {
+        await actions.cart.voucher(ctx, code);
+        return;
+    }
     if (state?.screen !== 'ORDER_CONFIRM') {
         await command.voucherCommand(ctx);
         return;
@@ -425,6 +445,11 @@ async function handleBack(ctx, userId) {
             }
             break;
 
+        case 'CART_BALANCE':
+            await actions.cart.show(ctx);
+            break;
+
+        case 'CART':
         case 'FLASH_SALE_LIST':
         case 'SALDO_TOPUP':
             screenState.clear(userId);
@@ -457,6 +482,14 @@ async function handleNumberInput(ctx, userId, num, rawText) {
 
         case 'ORDER_CONFIRM':
             return await handleOrderConfirm(ctx, userId, num, state);
+
+        case 'CART':
+            await actions.cart.select(ctx, num);
+            return true;
+
+        case 'CART_BALANCE':
+            await actions.cart.confirmSelect(ctx, num);
+            return true;
 
         case 'QUANTITY_INPUT':
             return await handleQuantityInput(ctx, userId, num, state);
@@ -555,6 +588,10 @@ async function handleOrderConfirm(ctx, userId, num, state) {
                     await ctx.reply(qtyText);
                 }
             }
+            return true;
+
+        case 'add-to-cart':
+            await actions.cart.addToCart(ctx, state);
             return true;
 
         case 'apply-voucher':

@@ -17,6 +17,7 @@ const ORDER_CALLBACKS = {
     'remove-voucher': 'order:voucher',
     'add-buyer-notes': 'order:notes',
     'edit-buyer-notes': 'order:notes',
+    'add-to-cart': 'order:cart',
     back: 'nav:back'
 };
 
@@ -26,7 +27,7 @@ function orderActionToCallback(action) {
 }
 
 // Numbers of the full order menu, used when the screen has no stored actionMap.
-const ORDER_NUMBERS = { qris: '1', saldo: '2', qty: '3', voucher: '4', notes: '5' };
+const ORDER_NUMBERS = { qris: '1', saldo: '2', qty: '3', voucher: '4', notes: '5', cart: '6' };
 
 /** Number the tapped order action has on the menu that was sent. */
 function orderNumber(id, key, actionMap) {
@@ -36,6 +37,7 @@ function orderNumber(id, key, actionMap) {
 
 const GLOBAL_TEXT = {
     'menu:main': 'menu',
+    'menu:cart': 'keranjang',
     'menu:saldo': 'saldo',
     'menu:riwayat': 'riwayat',
     'menu:flash': 'flash sale',
@@ -75,6 +77,11 @@ function resolveTap(id, screen, state = null) {
     }
 
     let m;
+    // Cart line buttons: item number and the quantity it should become
+    if ((m = id.match(/^cart:(\d+):(\d+)$/))) {
+        return current === 'CART' ? { text: `ubah ${m[1]} ${m[2]}` } : { stale: true };
+    }
+
     // Variant row: tied to the stored list by code, so a tap on an old list
     // (different product / list changed) is stale instead of picking a wrong row.
     if ((m = id.match(/^var:(.+)$/))) {

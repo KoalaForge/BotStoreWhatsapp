@@ -28,7 +28,7 @@
  * @param {string|null} [opts.buyerNotes=null]
  * @returns {Array<{label: string, action: string}>}
  */
-function buildOrderMenuItems({ saldoEnabled = true, voucherCode = null, buyerNotes = null } = {}) {
+function buildOrderMenuItems({ saldoEnabled = true, voucherCode = null, buyerNotes = null, cartEnabled = false } = {}) {
     const items = [];
 
     items.push({ label: 'Bayar QRIS', action: 'pay-with-qris' });
@@ -36,6 +36,9 @@ function buildOrderMenuItems({ saldoEnabled = true, voucherCode = null, buyerNot
         items.push({ label: 'Bayar Saldo', action: 'pay-with-balance' });
     }
     items.push({ label: 'Ubah Jumlah', action: 'change-quantity' });
+    if (cartEnabled) {
+        items.push({ label: '➕ Keranjang', action: 'add-to-cart' });
+    }
 
     if (voucherCode) {
         items.push({ label: 'Hapus Voucher', action: 'remove-voucher' });
@@ -52,8 +55,8 @@ function buildOrderMenuItems({ saldoEnabled = true, voucherCode = null, buyerNot
     return items;
 }
 
-function buildOrderMenuText({ saldoEnabled = true, voucherCode = null, buyerNotes = null } = {}) {
-    const items = buildOrderMenuItems({ saldoEnabled, voucherCode, buyerNotes });
+function buildOrderMenuText(opts = {}) {
+    const items = buildOrderMenuItems(opts);
 
     // Build numbered list (1-based) + "0. Kembali" at the end
     const actionMap = {};

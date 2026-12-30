@@ -60,8 +60,10 @@ async function handleVoucherCodeInput(ctx, voucherCode) {
 
             console.log(`Voucher ${result.voucherCode} applied for user ${userId}`);
 
-            // Auto re-render order confirmation with updated price
-            if (state.variantCode) {
+            // Auto re-render the screen the code was entered on, with the new price
+            if (state.forCart) {
+                await require('./cartActions').show(ctx);
+            } else if (state.variantCode) {
                 ctx.match = [null, state.variantCode];
                 const showPesanan = require('./showPesanan');
                 await showPesanan(ctx, screenState.getScreen(userId)?.orderQuantity);

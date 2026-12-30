@@ -38,6 +38,7 @@ function registerCommands(router) {
     router.command(['riwayat', 'history'], command.showTransactionHistory);
     router.command(['listproduk', 'listproduct', 'produk', 'list'], command.listProduct);
     router.command('flashsale', command.flashSaleCommand);
+    router.command(['keranjang', 'cart'], ctx => actions.cart.show(ctx));
     router.command('topup', command.topupCommand);
     router.command('buy', command.buyCommand);
     router.command('buynow', command.buyNowCommand);
@@ -120,6 +121,7 @@ function registerCommands(router) {
     safeCommand(router, ['togglewelcome', 'setwelcome'], command.toggleWelcome);
     safeCommand(router, 'togglerating', command.toggleRating);
     safeCommand(router, ['toggleflashsale', 'toggleflashsales'], command.toggleFlashSale);
+    safeCommand(router, 'togglecart', command.toggleCart);
     safeCommand(router, ['compactlist', 'togglecompactlist'], command.toggleCompactListCommand);
     safeCommand(router, ['autosuggest', 'toggleautosuggest'], command.toggleAutoSuggestCommand);
     safeCommand(router, ['togglerestokinfo', 'togglelastrestock', 'togglerestock'], command.toggleShowLastRestockCommand);
