@@ -2,6 +2,10 @@ const BaseRepository = require('./BaseRepository');
 const TransactionModel = require('../database/models/transactionModels');
 const IsolationStrategy = require('./IsolationStrategy');
 const modeService = require('../services/modeService');
+const crypto = require('crypto');
+
+// A claim older than this is from a delivery that died; another may take over
+const DELIVERY_CLAIM_LEASE_MS = 2 * 60 * 1000;
 
 /**
  * Transaction Repository
@@ -254,10 +258,35 @@ class TransactionRepository extends BaseRepository {
      * @param {Date|string|null} paidAt - Payment date (optional, for settlement tracking in MULTI mode)
      * @returns {Promise<Object>} - Update result
      */
-    async markAsSuccess(context, transactionId, paidAt = null, useOwnCredentials = false) {
+    async claimDelivery(context, transactionId) {
+        const token = crypto.randomUUID();
+        const result = await this.updateOne(context, {
+            transactionId,
+            isCanceled: false,
+            isDelivered: { $ne: true },
+            $or: [
+                { deliveryClaimToken: null },
+                { deliveryClaimedAt: { $lt: new Date(Date.now() - DELIVERY_CLAIM_LEASE_MS) } }
+            ]
+        }, { $set: { deliveryClaimToken: token, deliveryClaimedAt: new Date() } });
+
+        return result?.modifiedCount === 1 ? token : null;
+    }
+
+    async completeDelivery(context, transactionId, token) {
+        return await this.updateOne(context, { transactionId, deliveryClaimToken: token },
+            { $set: { isDelivered: true }, $unset: { deliveryClaimToken: 1, deliveryClaimedAt: 1 } });
+    }
+
+    async releaseDelivery(context, transactionId, token) {
+        return await this.updateOne(context, { transactionId, deliveryClaimToken: token },
+            { $unset: { deliveryClaimToken: 1, deliveryClaimedAt: 1 } });
+    }
+
+    async markAsSuccess(context, transactionId, paidAt = null, useOwnCredentials = false, delivered = true) {
         const updateFields = {
             isSuccess: true,
-            isDelivered: true,
+            isDelivered: delivered,
             payment_status: "paid",
             payment_id: Date.now().toString()
         };

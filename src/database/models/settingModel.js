@@ -118,6 +118,12 @@ const settingSchema = new Schema({
         default: false
     },
     // Strict opt-in: flash sale mutates quota counters shared with the web storefront
+    // Buyer cart in this bot (default off)
+    cartEnabled: {
+        type: Boolean,
+        required: false,
+        default: false
+    },
     flashSaleEnabled: {
         type: Boolean,
         required: false,

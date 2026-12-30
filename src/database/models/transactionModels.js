@@ -143,6 +143,21 @@ const transactionSchema = new Schema({
         // totalPrice = nominal yang dibayar user (termasuk gateway fee)
         // topupAmount = nominal yang ditambahkan ke saldo (tanpa gateway fee)
     },
+    // What each variant of a cart order sold; absent on single-variant orders
+    cart_lines: {
+        type: [{ _id: false, productCode: String, quantity: Number, totalPrice: Number }],
+        default: undefined
+    },
+    item_summary: { type: String, required: false },
+    // Wholesale cost of the resold lines of a cart order: settlement pays the
+    // owner the total minus this
+    reseller_cost: { type: Number, required: false },
+    // Cart delivery: who is sending, how often it failed, what already went out
+    deliveryClaimToken: { type: String, required: false },
+    deliveryClaimedAt: { type: Date, required: false },
+    delivery_failures: { type: Number, required: false },
+    customerSummaryMessageId: { type: Number, required: false },
+    customerDocumentMessageId: { type: Number, required: false },
     // Flag for reseller orders (platform stock, markup profit)
     is_reseller_order: {
         type: Boolean,

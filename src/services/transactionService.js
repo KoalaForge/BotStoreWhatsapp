@@ -76,8 +76,8 @@ class TransactionService {
      * @param {Date|string|null} paidAt - Payment date (optional, for settlement tracking)
      * @returns {Promise<void>}
      */
-    async markTransactionSuccess(context, transactionId, paidAt = null, useOwnCredentials = false) {
-        await transactionRepository.markAsSuccess(context, transactionId, paidAt, useOwnCredentials);
+    async markTransactionSuccess(context, transactionId, paidAt = null, useOwnCredentials = false, delivered = true) {
+        await transactionRepository.markAsSuccess(context, transactionId, paidAt, useOwnCredentials, delivered);
     }
 
     /**

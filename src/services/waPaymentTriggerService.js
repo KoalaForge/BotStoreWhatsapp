@@ -16,6 +16,7 @@ const TransactionModel = require('../database/models/transactionModels');
 const repositoryContext = require('./repositoryContext');
 const transactionService = require('./transactionService');
 const orderService = require('./orderService');
+const cartStockService = require('./cartStockService');
 const orderTransactionItemService = require('./orderTransactionItemService');
 const transactionItemsHelper = require('../utils/transactionItemsHelper');
 const gatewayResolverService = require('./payment/GatewayResolverService');
@@ -96,7 +97,7 @@ class WaPaymentTriggerService {
 
         const context = await repositoryContext.createContext(transaction.botId, transaction.ownerId);
         const { useOwnCredentials } = await gatewayResolverService.resolveGateway(transaction.ownerId);
-        await transactionService.markTransactionSuccess(context, transaction.transactionId, paidDate, useOwnCredentials);
+        await transactionService.markTransactionSuccess(context, transaction.transactionId, paidDate, useOwnCredentials, !transaction.cart_lines?.length);
         return true;
     }
 
@@ -156,13 +157,19 @@ class WaPaymentTriggerService {
 
         const context = await repositoryContext.createContext(transaction.botId, transaction.ownerId);
         const items = await orderTransactionItemService.getTransactionItems(context, transaction.transactionId);
-        for (const item of items) {
-            await orderService.finalizeTrackedStock(context, {
-                stockItems: item.data,
-                isReseller: transaction.is_reseller_order === true,
-                transactionId: transaction.transactionId,
-                orderItemId: item._id
-            });
+        if (transaction.cart_lines?.length) {
+            // Delivery settles again, so a failure here only waits for that retry
+            await cartStockService.settle(context, transaction, items)
+                .catch((err) => console.error('[ cart ] settle failed:', err.message));
+        } else {
+            for (const item of items) {
+                await orderService.finalizeTrackedStock(context, {
+                    stockItems: item.data,
+                    isReseller: transaction.is_reseller_order === true,
+                    transactionId: transaction.transactionId,
+                    orderItemId: item._id
+                });
+            }
         }
 
         // Paid: count flash sale units as sold (display counter, idempotent, best-effort)

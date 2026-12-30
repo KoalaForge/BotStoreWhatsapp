@@ -31,6 +31,7 @@ const voucherState = require('../state/voucherState');
 const transactionItemsHelper = require('../utils/transactionItemsHelper');
 const waProductDeliveryService = require('./waProductDeliveryService');
 const cycleService = require('./cycleService');
+const cartDeliveryService = require('./cartDeliveryService');
 const waMessageFormatter = require('../utils/waMessageFormatter');
 const { sendNotification } = require('../utils/waNotifications');
 const { sendGroupAck } = require('../utils/groupReply');
@@ -337,6 +338,10 @@ async function handleTopUpDelivery(sock, context, transaction, paymentTimeString
  * delivers the product to the customer, and marks as delivered.
  */
 async function handleProductDelivery(sock, context, transaction, paymentTimeString) {
+    if (transaction.cart_lines?.length) {
+        return cartDeliveryService.fulfil(sock, context, transaction, paymentTimeString);
+    }
+
     const compatData = await transactionItemsHelper.getOrderDataCompat(context, transaction);
     const { orderData } = compatData;
 

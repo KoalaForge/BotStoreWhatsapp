@@ -167,11 +167,13 @@ async function restoreStockCompat(context, transaction) {
     const items = await orderTransactionItemService.getTransactionItems(context, transaction.transactionId);
 
     if (items && items.length > 0) {
+        // A cart order can mix own stock with resold (platform) stock
         await restoreItemsToStock(items, async (item) => {
             for (const stockRecord of item.data) {
-                await restoreStockRecord(context, stockRecord, false);
+                await restoreStockRecord(context, stockRecord, item.cost_price != null);
             }
         });
+        await refundWholesaleCompat(transaction);
 
         await cycleService.clearCycleEligibilityForItems(transaction._id.toString());
         return;
@@ -182,6 +184,20 @@ async function restoreStockCompat(context, transaction) {
         const profitPerUnit = (transaction.profit - (transaction.payment_fee || 0)) / transaction.orderQuantity;
         await addStocks(context, transaction.orderData, transaction.productCode, profitPerUnit);
     }
+}
+
+/** Give back the wholesale cost a cart order took from its owner. */
+async function refundWholesaleCompat(transaction) {
+    if (!transaction.reseller_cost || !transaction.balance_deducted || transaction.balance_refunded || !transaction.ownerId) return;
+
+    await ownerBalanceService.refundForCancelledOrder(transaction.ownerId, transaction.reseller_cost, {
+        transactionId: transaction.transactionId,
+        description: `Refund: Pembelian stok keranjang (${transaction.transactionId}) dibatalkan`
+    });
+    await TransactionModel.updateOne(
+        { transactionId: transaction.transactionId, balance_refunded: { $ne: true } },
+        { $set: { balance_refunded: true } }
+    );
 }
 
 /**
