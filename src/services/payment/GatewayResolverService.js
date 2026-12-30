@@ -9,6 +9,10 @@ const PaymentMethod = require('../../database/models/paymentMethodModel');
 
 const LOG_PREFIX = clc.green.bold('[ GatewayResolver ]');
 
+// Mirrors koalabotbe's PaymentGatewayGroup::Crypto: fiat gateways are mutually
+// exclusive per tenant, crypto sits beside them.
+const NON_QRIS_GATEWAY_TYPES = ['wolvpay'];
+
 /**
  * GatewayResolverService
  *
@@ -72,6 +76,37 @@ class GatewayResolverService {
     }
 
     /**
+     * A secondary payment method (crypto) asked for by name: the owner's own
+     * credentials, else the platform's, else .env.
+     * @param {string|null} ownerId
+     * @param {string} gatewayType - e.g. 'wolvpay'
+     * @returns {Promise<{gateway: BasePaymentGateway, feeConfig: null, paymentMethodCode: string, useOwnCredentials: boolean}>}
+     */
+    async resolveGatewayByType(ownerId, gatewayType) {
+        const resolved = (credentials, useOwnCredentials) => {
+            const gateway = paymentGatewayFactory.createGatewayWithCredentials(gatewayType, credentials);
+            return { gateway, feeConfig: null, paymentMethodCode: gateway.getPaymentMethodCode(), useOwnCredentials };
+        };
+
+        try {
+            if (modeService.isMultiMode() && ownerId) {
+                const userGateway = await UserPaymentGateway.findOne({
+                    user_id: ownerId, gateway_type: gatewayType, is_active: true
+                }).lean();
+                const credentials = userGateway && await this._resolveCredentials(userGateway, gatewayType, ownerId);
+                if (credentials) return resolved(credentials, userGateway.use_own_credentials);
+            }
+
+            const platformCredentials = await this._getPlatformCredentials(gatewayType);
+            if (platformCredentials) return resolved(platformCredentials, false);
+        } catch (err) {
+            console.error(LOG_PREFIX, `Error resolving gateway type '${gatewayType}' for owner ${ownerId}:`, err.message);
+        }
+
+        return this._createEnvFallback(gatewayType);
+    }
+
+    /**
      * Resolve gateway configuration from database
      * @param {string} ownerId
      * @returns {Promise<Object>}
@@ -81,7 +116,8 @@ class GatewayResolverService {
         // Step 1: Find user's active payment gateway config
         const userGateway = await UserPaymentGateway.findOne({
             user_id: ownerId,
-            is_active: true
+            is_active: true,
+            gateway_type: { $nin: NON_QRIS_GATEWAY_TYPES }
         }).lean();
 
         if (!userGateway) {
