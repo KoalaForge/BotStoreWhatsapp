@@ -13,6 +13,8 @@ const modeService = require('../services/modeService');
 const transactionRepository = require('../repositories/TransactionRepository');
 const transactionItemsHelper = require('../utils/transactionItemsHelper');
 const screenState = require('../state/screenState');
+const buyerNotesState = require('../state/buyerNotesState');
+const waMessageFormatter = require('../utils/waMessageFormatter');
 const { deleteQrisMessage } = require('../utils/deleteQrisMessage');
 const { htmlToWhatsApp } = require('../utils/waFormatter');
 const { formatMoney } = require('../database/models/money');
@@ -91,6 +93,7 @@ async function payWithGateway(ctx, gatewayType) {
         if (!held.ok) return await ctx.reply(held.message);
         claimed = held.claimed;
 
+        const buyerNotes = await buyerNotesState.getAppliedNotes(ctx.from);
         await ctx.reply(gatewayType ? '⏳ Membuat invoice crypto...' : '⏳ Membuat pembayaran...');
         const payment = await qrisService.generateProductQRIS({
             ctx,
@@ -128,11 +131,13 @@ async function payWithGateway(ctx, gatewayType) {
             voucherCode: quote.voucherCode,
             voucherDiscount: quote.voucherDiscount,
             gateway_reference: payment.gatewayReference,
-            expires_at: payment.expiresAt
+            expires_at: payment.expiresAt,
+            buyer_notes: buyerNotes || null
         });
         await orderTransactionItemService.createTransactionItems(ctx, payment.transactionId, items);
         claimed = null;
         screenState.clear(ctx.from);
+        if (buyerNotes) await buyerNotesState.clearBuyerNotes(ctx.from);
 
         if (ownerPays) {
             try {
@@ -173,11 +178,14 @@ async function reviewBalance(ctx) {
         if (!funds) return;
 
         const { quote } = ready;
-        const text = [
-            '💰 *BAYAR PAKAI SALDO*',
-            quote.lines.map(line => `• ${checkout.label(line)} × ${line.quantity}`).join('\n'),
-            `Total: *${formatMoney(quote.total)}*\nSaldo: ${formatMoney(funds.balance)}`
-        ].join('\n\n');
+        const text = waMessageFormatter.formatCartConfirmation({
+            lines: quote.lines,
+            total: quote.total,
+            voucherCode: quote.voucherCode,
+            voucherDiscount: quote.voucherDiscount,
+            buyerNotes: await buyerNotesState.getAppliedNotes(ctx.from),
+            confirmationQuestion: 'Lanjutkan pembelian ini menggunakan saldo Anda?'
+        }) + `\n\nSaldo: ${formatMoney(funds.balance)}`;
         screenState.setScreen(ctx.from, 'CART_BALANCE', { shownSubtotal: quote.subtotal });
 
         const typed = () => ctx.reply(`${text}\n\n*1.* Ya, Bayar\n*2.* Batal\n\n_Ketik nomor untuk memilih_`);
@@ -210,6 +218,7 @@ async function confirmBalance(ctx) {
         claimed = held.claimed;
         // Leaving the confirmation screen first stops a second "1" paying twice
         screenState.clear(userId);
+        const buyerNotes = await buyerNotesState.getAppliedNotes(userId);
         await ctx.reply('Memproses pesanan...');
 
         const newBalance = await transactionService.deductBalance(ctx, userId, quote.total);
@@ -241,6 +250,7 @@ async function confirmBalance(ctx) {
             voucherCode: quote.voucherCode,
             voucherDiscount: quote.voucherDiscount,
             balance_deducted: Boolean(charged.wholesale),
+            buyer_notes: buyerNotes || null,
             ...(modeService.isMultiMode() ? { paid_at: paidAt, is_settled: true, settled_at: paidAt } : {})
         });
         await orderTransactionItemService.createTransactionItems(ctx, transactionId, items);
@@ -248,6 +258,7 @@ async function confirmBalance(ctx) {
         // Recorded: from here the order owns the stock and the money
         claimed = null;
         charged = null;
+        if (buyerNotes) await buyerNotesState.clearBuyerNotes(userId);
 
         const context = ctx.repositoryContext;
         const transaction = created?.toObject?.() || created || { transactionId };

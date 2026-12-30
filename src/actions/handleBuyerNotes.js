@@ -39,6 +39,8 @@ async function resendOrderConfirmation(ctx, notesCtx, buyerNotes) {
     const variantCode = notesCtx.variantValue;
 
     if (!variantCode) return;
+    // Notes written from the cart screen bring the buyer back to it
+    if (variantCode === 'cart') return require('./cartActions').show(ctx);
 
     // Keep the quantity the buyer already chose: it is the one on the order
     // screen currently shown, not a fixed 1.

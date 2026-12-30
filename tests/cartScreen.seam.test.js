@@ -1,5 +1,7 @@
 process.env.BOT_TOKEN_ENCRYPTION_KEY = process.env.BOT_TOKEN_ENCRYPTION_KEY || 'a'.repeat(64);
 
+jest.mock('../src/utils/redisClient', () => ({ getRedisClient: async () => null }));
+jest.mock('../src/database/models/appStateModel', () => ({ findOne: jest.fn(() => ({ lean: async () => null })), findOneAndUpdate: jest.fn(), deleteOne: jest.fn() }));
 jest.mock('../src/services/payment/cryptoAvailabilityService', () => ({ isEnabledForOwner: jest.fn(async () => false) }));
 jest.mock('../src/services/cartService', () => ({ items: jest.fn(), set: jest.fn(async () => ({ ok: true })), clear: jest.fn(), add: jest.fn() }));
 jest.mock('../src/services/cartPricingService', () => ({ priceCart: jest.fn(), resolveLine: jest.fn() }));
@@ -33,7 +35,8 @@ test('numbers the actions and remembers what was shown', async () => {
     const ctx = context();
     await cart.show(ctx);
 
-    expect(ctx.reply.mock.calls[0][0]).toContain('Netflix — 1 Bulan');
+    expect(ctx.reply.mock.calls[0][0]).toContain('> *Keranjang Kamu*');
+    expect(ctx.reply.mock.calls[0][0]).toContain('*1. Produk:* Netflix\n*Variasi:* 1 Bulan');
     await cart.select(ctx, 1);
     await cart.select(ctx, 2);
     expect(pay.payQris).toHaveBeenCalled();
@@ -67,4 +70,21 @@ test('the cart offers crypto when the shop has it on', async () => {
     await cart.show(ctx);
 
     expect(ctx.reply.mock.calls.at(-1)[0]).toContain('Bayar Crypto');
+});
+
+test('seller notes can be written from the cart and show on it', async () => {
+    const notes = require('../src/state/buyerNotesState');
+    const handler = require('../src/actions/handleBuyerNotes');
+    checkout.applyVoucher.mockResolvedValue({ voucherCode: null, voucherDiscount: 0, total: 2000 });
+    const ctx = context();
+    await cart.show(ctx);
+    const number = Object.entries(screenState.getScreen('628').actionMap).find(([, action]) => action === 'notes')[0];
+
+    await cart.select(ctx, Number(number));
+    expect(await notes.isAwaitingNotes('628')).toBe(true);
+    ctx.message = 'email: a@b.c';
+    await handler.handleBuyerNotesInput(ctx);
+
+    expect(ctx.reply.mock.calls.at(-1)[0]).toContain('_"email: a@b.c"_');
+    await notes.clearBuyerNotes('628');
 });

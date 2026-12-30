@@ -6,6 +6,8 @@ const settingsService = require('../services/settingsService');
 const cryptoAvailabilityService = require('../services/payment/cryptoAvailabilityService');
 const screenState = require('../state/screenState');
 const voucherState = require('../state/voucherState');
+const buyerNotesState = require('../state/buyerNotesState');
+const waMessageFormatter = require('../utils/waMessageFormatter');
 const { formatMoney } = require('../database/models/money');
 const { replyMaybeButtons } = require('../utils/replyMaybeButtons');
 const { numberedPickId } = require('../utils/callbackIds');
@@ -26,23 +28,19 @@ function guarded(handler) {
     };
 }
 
-function renderLine(line, index) {
-    const title = `*${index + 1}.* ${line.productName ? `${line.productName} — ${line.variantName}` : line.variantName}`;
-    let state = `${line.quantity} × ${formatMoney(line.price)} = *${formatMoney(line.price * line.quantity)}*`;
-    if (!line.available) {
-        state = line.stock > 0 ? `⚠️ Stok tinggal ${line.stock}, kurangi jumlahnya.` : '⚠️ Sudah tidak tersedia.';
-    }
-    return `${title}\n     ${state}`;
-}
-
 /** Actions of the cart screen, numbered like the order menu. */
-function cartMenu({ payable, saldoEnabled, cryptoEnabled, voucherCode }) {
+function cartMenu({ payable, saldoEnabled, cryptoEnabled, voucherCode, buyerNotes }) {
     const actions = [];
     if (payable) {
         actions.push({ label: 'Bayar QRIS', action: 'qris' });
         if (saldoEnabled) actions.push({ label: 'Bayar Saldo', action: 'balance' });
         if (cryptoEnabled) actions.push({ label: 'Bayar Crypto', action: 'crypto' });
         actions.push(voucherCode ? { label: 'Hapus Voucher', action: 'remove-voucher' } : { label: 'Voucher', action: 'voucher' });
+        if (buyerNotes) {
+            actions.push({ label: 'Ubah Catatan', action: 'notes' }, { label: 'Hapus Catatan', action: 'remove-notes' });
+        } else {
+            actions.push({ label: 'Catatan Seller', action: 'notes' });
+        }
     }
     actions.push({ label: 'Kosongkan Keranjang', action: 'clear' });
     return actions;
@@ -56,25 +54,27 @@ async function render(ctx) {
     }
 
     const { lines, total } = await cartPricingService.priceCart(ctx, items);
-    const [voucher, settings, cryptoEnabled] = await Promise.all([
+    const [voucher, settings, cryptoEnabled, buyerNotes] = await Promise.all([
         checkout.applyVoucher(ctx, lines.filter(line => line.available), total),
         settingsService.getSettings(ctx),
-        cryptoAvailabilityService.isEnabledForOwner(ctx.repositoryContext?.ownerId)
+        cryptoAvailabilityService.isEnabledForOwner(ctx.repositoryContext?.ownerId),
+        buyerNotesState.getAppliedNotes(ctx.from)
     ]);
     const menu = cartMenu({
         payable: total > 0 && lines.every(line => line.available),
         saldoEnabled: settings?.saldoEnabled !== false,
         voucherCode: voucher.voucherCode,
-        cryptoEnabled
+        cryptoEnabled,
+        buyerNotes
     });
-    const text = [
-        '🛒 *KERANJANG KAMU*',
-        ...lines.map(renderLine),
-        [
-            voucher.voucherCode ? `🎟 Voucher ${voucher.voucherCode}: -${formatMoney(voucher.voucherDiscount)}` : null,
-            `*Total: ${formatMoney(voucher.total)}*`
-        ].filter(Boolean).join('\n')
-    ].join('\n\n');
+    const text = waMessageFormatter.formatCartConfirmation({
+        title: 'Keranjang Kamu',
+        lines,
+        total: voucher.total,
+        voucherCode: voucher.voucherCode,
+        voucherDiscount: voucher.voucherDiscount,
+        buyerNotes
+    });
 
     screenState.setScreen(ctx.from, 'CART', {
         variantCode: null,
@@ -157,6 +157,10 @@ async function select(ctx, number) {
         case 'voucher': return voucher(ctx);
         case 'remove-voucher':
             await voucherState.clearUserVoucherState(ctx.from);
+            return render(ctx);
+        case 'notes': return require('./handleBuyerNotes').handleAddBuyerNotes(ctx, null, 'cart');
+        case 'remove-notes':
+            await buyerNotesState.clearBuyerNotes(ctx.from);
             return render(ctx);
         case 'clear':
             await cartService.clear(ctx);
