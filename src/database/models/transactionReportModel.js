@@ -14,6 +14,8 @@ const internalNoteSchema = new Schema({
 
 const transactionReportSchema = new Schema({
     user_id: { type: String, default: null, index: true },
+    // false when the report is the tenant's alone (see utils/reportScope.js)
+    platform_handled: { type: Boolean },
     owner_id: { type: String, default: null, index: true },
     order_transaction_id: { type: String, required: true, index: true },
     reseller_external_transaction_id: { type: String, default: null },

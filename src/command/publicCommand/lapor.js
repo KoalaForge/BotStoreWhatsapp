@@ -12,6 +12,7 @@
  */
 
 const moment = require('moment-timezone');
+const { isPlatformHandled } = require('../../utils/reportScope');
 const transactionRepository = require('../../repositories/TransactionRepository');
 const productVariantRepository = require('../../repositories/ProductVariantRepository');
 const productRepository = require('../../repositories/ProductRepository');
@@ -195,7 +196,10 @@ async function submitReport(ctx, state) {
     const slaHours = await settingsService.getReportSlaHours(ctx);
     const slaDeadline = new Date(Date.now() + slaHours * 60 * 60 * 1000);
 
+    const reported = await transactionRepository.findOne(ctx, { _id: state.trxId }).catch(() => null);
+
     const payload = {
+        platform_handled: isPlatformHandled(reported),
         user_id: null,
         owner_id: ctx.repositoryContext?.ownerId || null,
         order_transaction_id: state.trxId,
